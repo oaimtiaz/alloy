@@ -1,0 +1,115 @@
+level L2;
+// v0_prototype.aly — Quick data pipeline prototype
+// Level 0: just make it work, iterate fast
+//
+// Scenario: processing user signup data for analytics
+
+#[derive(Clone)]
+struct RawRecord {
+    name: String,
+    email: String,
+    age: String,
+    plan: String,
+}
+
+#[derive(Clone)]
+enum Plan {
+    Free,
+    Pro,
+    Enterprise,
+}
+
+#[derive(Clone)]
+struct User {
+    name: String,
+    email: String,
+    age: i32,
+    plan: Plan,
+}
+
+// Simulate fetching raw data
+fn get_raw_data() -> Vec<RawRecord> {
+    var records = Vec::new();
+    records.push(RawRecord { name: "Alice", email: "alice@startup.io", age: "28", plan: "pro" });
+    records.push(RawRecord { name: "Bob", email: "bob@corp.com", age: "35", plan: "enterprise" });
+    records.push(RawRecord { name: "Charlie", email: "charlie@free.com", age: "17", plan: "free" });
+    records.push(RawRecord { name: "Dana", email: "dana@startup.io", age: "bad", plan: "pro" });
+    records.push(RawRecord { name: "Eve", email: "eve@mail.com", age: "42", plan: "unknown" });
+    records.push(RawRecord { name: "Frank", email: "frank@corp.com", age: "22", plan: "free" });
+    records
+}
+
+fn parse_plan(s: String) -> Result<Plan, RecordError> {
+    match s {
+        "free" => Ok(Plan::Free),
+        "pro" => Ok(Plan::Pro),
+        "enterprise" => Ok(Plan::Enterprise),
+        s => Err(RecordError::UnknownPlan(s)),
+    }
+}
+enum RecordError {
+    InvalidAge(i32),
+    UnparseableAge(String),
+    UnknownPlan(String),
+}
+
+fn parse_record(raw: RawRecord) -> Result<User, RecordError> {
+    let age_str = raw.age;
+    let age = i32::parse(age_str.clone()).map_err(|_: ParseError| RecordError::UnparseableAge(age_str))?;
+    if age < 18 { return Err(RecordError::InvalidAge(age)) }
+    let plan = parse_plan(raw.plan)?;
+    Ok(User {
+        name: raw.name,
+        email: raw.email,
+        age: age,
+        plan: plan,
+    })
+}
+
+fn summarize(users: Vec<User>) {
+    println("\nValid users:");
+    var total_age = 0;
+    for u in users {
+        let name = u.name;
+        let email = u.email;
+        let age = u.age;
+        println("  {name} ({email}), age {age}");
+        total_age = total_age + age;
+    };
+}
+
+fn main() {
+    let raw_data = get_raw_data();
+    println("Loaded {raw_data.len()} raw records");
+
+    // Parse all records, collect successes and failures
+    var users = Vec::new();
+    var errors = Vec::new();
+
+    for raw in raw_data {
+        match parse_record(raw) {
+            Ok(user) => users.push(user),
+            Err(e) => errors.push(e),
+        }
+    }
+
+    println("Parsed: {users.len()} ok, {errors.len()} failed");
+
+    // Show errors
+    for e in errors {
+        println("  error: {e.message()}");
+    }
+
+    // Show valid users
+    summarize(users);
+}
+
+impl RecordError {
+    fn message(&self) -> String {
+        match self {
+            RecordError::InvalidAge(age) => "invalid age: {age}",
+            RecordError::UnparseableAge(s) => "unparseable age: {s}",
+            RecordError::UnknownPlan(p) => "unknown plan: {p}",
+        }
+    }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "alloy-lang",
+  "displayName": "Alloy Language",
+  "description": "Language support for the Alloy programming language",
+  "version": "0.1.0",
+  "publisher": "alloy-lang",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Programming Languages"],
+  "activationEvents": [
+    "onLanguage:alloy"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "alloy",
+        "aliases": ["Alloy", "alloy"],
+        "extensions": [".aly"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "alloy",
+        "scopeName": "source.alloy",
+        "path": "./syntaxes/alloy.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Alloy",
+      "properties": {
+        "alloy.serverPath": {
+          "type": "string",
+          "default": "alloy",
+          "description": "Path to the alloy binary (must be built with --features lsp)"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.0"
+  }
+}

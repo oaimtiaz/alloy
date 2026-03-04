@@ -1,0 +1,13 @@
+[package]
+name = "alloy"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+lsp = ["dep:lsp-server", "dep:lsp-types", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+lsp-server = { version = "0.7", optional = true }
+lsp-types = { version = "0.97", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }

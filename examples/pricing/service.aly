@@ -1,0 +1,182 @@
+level L1;
+
+use money::Money;
+use money::MoneyError;
+
+#[derive(Default, Clone, Eq)]
+pub struct ProductId(String);
+#[derive(Default, Clone, Eq)]
+pub struct DiscountId(String);
+
+#[derive(Default, Clone)]
+struct Product {
+    id: ProductId,
+    name: String,
+    price: Money,
+}
+
+#[derive(Default, Clone)]
+struct Discount {
+    id: DiscountId, 
+    code: String,
+    discount_pct: f64,
+    active: bool,
+}
+
+#[derive(Default, Clone)]
+struct CartProduct {
+    product_id: ProductId,
+    quantity: i32,
+}
+
+#[derive(Default, Clone)]
+pub struct Cart {
+    items: Vec<CartProduct>,
+    pending_discounts: Vec<DiscountId>,
+}
+
+enum ShopError {
+    NoSuchProduct(ProductId),
+    NoSuchDiscount(DiscountId),
+    ExpiredDiscount(DiscountId),
+    InsufficientFunds(Money, Money),
+    MoneyError(MoneyError)
+}
+
+impl Cart {
+    pub fn add_product(&var self, product_id: ProductId, quantity: i32) {
+        self.items.push(CartProduct {
+            product_id: product_id,
+            quantity: quantity
+        });
+    }
+
+    pub fn add_discount(&var self, discount_id: DiscountId) {
+        self.pending_discounts.push(discount_id);
+    }
+}
+
+pub struct Shop {
+    id_gen: i64,
+    products: Vec<Product>,
+    discounts: Vec<Discount>,   
+}
+
+impl Shop {
+    pub fn new() -> Self {
+        Self {
+            products: Vec::new(),
+            discounts: Vec::new(),
+            id_gen: 0,
+        }
+    }
+
+    pub fn register_product(&var self, name: String, price: Money) {
+        self.products.push(Product {
+            id: ProductId("product_{self.id_gen}"),
+            name: name,
+            price: price,
+        });
+        self.id_gen += 1;
+    }
+
+    pub fn register_discount(&var self, code: String, pct: f64) {
+        self.discounts.push(Discount {
+            id: DiscountId("discount_{self.id_gen}"),
+            code: code,
+            discount_pct: pct,
+            active: true
+        });
+    }
+
+    pub fn deactivate_discount(&var self, id: DiscountId) throws {
+        var idx = 0;
+        while idx < self.discounts.len() {
+            let curr_id = self.discounts[idx].id;
+            if curr_id == id {
+                self.discounts[idx].active = false;
+                return;
+            }
+            idx += 1;
+        }
+        raise "no such discount"
+    }
+
+    pub fn find_product(&self, name: String) -> Option<ProductId> {
+        var idx = 0;
+        while idx < self.products.len() {
+            let curr_name = self.products[idx].name;
+            if curr_name == name {
+                return Some(self.products[idx].id);
+            }
+            idx += 1;
+        }
+        None
+    }
+
+    pub fn find_discount(&self, code: String) -> Option<DiscountId> {
+        for i in 0..self.discounts.len() {
+            let curr_disc = self.discounts[i];
+            if curr_disc.code == code {
+                return Some(curr_disc.id);
+            }
+        }
+        None
+    }
+
+    fn find_discount_by_id(&self, id) {
+        for i in 0..self.discounts.len() {
+            let curr_disc = self.discounts[i];
+            if curr_disc.id == id {
+                if !curr_disc.active {
+                    raise "coupon no longer active"
+                }
+                return Some(curr_disc)
+            } 
+        }
+        None
+    }
+
+    fn find_product_by_id(&self, id) {
+        for i in 0..self.products.len() {
+            let curr_it = self.products[i];
+            if curr_it.id == id {
+                return Some(curr_it)
+            }
+        }
+        None
+    }
+
+    pub fn checkout(&self, cart: Cart) -> Result<_, ShopError> {
+        var cost = Money::default();
+        let budget = Money::from_dollars(100);
+        for i in 0..cart.items.len() {
+            let cart_product = cart.items[i];
+            match self.find_product_by_id(cart_product.product_id) {
+                Some(p) => {
+                    cost = cost.add(p.price);
+                },
+                None => return Err(ShopError::NoSuchProduct(cart_product.product_id))
+            }
+        }
+
+
+        for i in 0..cart.pending_discounts.len() {
+            let pending_discount = cart.pending_discounts[i];
+            match try self.find_discount_by_id(pending_discount) {
+                Ok(Some(d)) => {
+                    cost = cost.apply_discount(d.discount_pct).map_err(|e| ShopError::MoneyError(e))?;
+                },
+                Ok(None) => return Err(ShopError::NoSuchDiscount(pending_discount)),
+                Err(_) => return Err(ShopError::ExpiredDiscount(pending_discount))
+            }
+        }
+
+        
+        if budget.lt(cost) {
+            return Err(ShopError::InsufficientFunds(budget, cost))
+        }
+        println("Purchase complete!")
+        Ok(())
+    }
+}

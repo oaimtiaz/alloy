@@ -1,0 +1,7 @@
+{
+  "alloy": {
+    "command": "alloy",
+    "args": ["--lsp"],
+    "extensionToLanguage": { ".aly": "alloy" }
+  }
+}

@@ -1,0 +1,369 @@
+// ── Alloy Language Tour ─────────────────────────────────────────────────
+//
+// A single-file tour of Alloy at L0 (the default level).
+// Everything is inferred, minimal ceremony. Just run: alloy tour.aly
+
+// ── Variables ───────────────────────────────────────────────────────────
+
+fn variables() {
+    let x = 42;              // immutable — cannot be reassigned
+    let pi = 3.14159;        // f64
+    let name = "Alloy";      // String
+    let yes = true;           // bool
+    let letter = 'A';        // char
+
+    var count = 0;            // mutable — can be reassigned
+    count = count + 1;
+    count += 1;               // compound assignment
+
+    println("x = {x}, pi = {pi}, name = {name}");
+    println("yes = {yes}, letter = {letter}, count = {count}");
+}
+
+// ── Functions ───────────────────────────────────────────────────────────
+
+fn add(a: i32, b: i32) -> i32 {
+    a + b                     // last expression is the return value
+}
+
+fn greet(name: String) {
+    println("Hello, {name}!");
+}
+
+fn functions() {
+    let sum = add(3, 4);
+    println("3 + 4 = {sum}");
+    greet("world");
+}
+
+// ── Structs ─────────────────────────────────────────────────────────────
+
+struct Point {
+    x: f64,
+    y: f64,
+}
+
+impl Point {
+    fn distance(&self) -> f64 {
+        // distance from origin (simplified — no sqrt yet)
+        self.x * self.x + self.y * self.y
+    }
+}
+
+fn structs() {
+    let p = Point { x: 3.0, y: 4.0 };
+    let dist = p.distance();
+    println("Distance squared: {dist}");
+}
+
+// ── Enums & Pattern Matching ────────────────────────────────────────────
+
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+enum Shape {
+    Circle(f64),
+    Rectangle(f64, f64),
+}
+
+fn describe_direction(d: Direction) -> String {
+    match d {
+        Direction::North => "heading north",
+        Direction::South => "heading south",
+        Direction::East => "heading east",
+        Direction::West => "heading west",
+    }
+}
+
+fn area(s: Shape) -> f64 {
+    match s {
+        Shape::Circle(r) => 3.14159 * r * r,
+        Shape::Rectangle(w, h) => w * h,
+    }
+}
+
+fn enums() {
+    let d = Direction::North;
+    println(describe_direction(d));
+
+    let c = Shape::Circle(5.0);
+    let r = Shape::Rectangle(3.0, 4.0);
+    println("Circle area: {area(c)}");
+    println("Rectangle area: {area(r)}");
+
+    // Or-patterns
+    let d2 = Direction::East;
+    let horizontal = match d2 {
+        Direction::East | Direction::West => true,
+        _ => false,
+    };
+    println("Horizontal: {horizontal}");
+}
+
+// ── Collections ─────────────────────────────────────────────────────────
+
+fn collections() {
+    // Vec — dynamic array
+    var numbers = Vec::new();
+    numbers.push(10);
+    numbers.push(20);
+    numbers.push(30);
+    println("Vec length: {numbers.len()}");
+
+    var sum = 0;
+    for n in numbers {
+        sum = sum + n;
+    }
+    println("Sum: {sum}");
+
+    // Map — key-value store
+    var scores = Map::new();
+    scores.insert("alice", 95);
+    scores.insert("bob", 87);
+    scores.insert("charlie", 92);
+
+    match scores.get("alice") {
+        Some(s) => println("Alice scored: {s}"),
+        None => println("Alice not found"),
+    }
+
+    // Set — unique elements
+    var tags = Set::new();
+    tags.insert("rust");
+    tags.insert("alloy");
+    tags.insert("rust");           // duplicate — ignored
+    println("Unique tags: {tags.len()}");
+}
+
+// ── Closures ────────────────────────────────────────────────────────────
+
+fn apply(f: (i32) -> i32, x: i32) -> i32 {
+    f(x)
+}
+
+fn closures() {
+    let double = |x: i32| -> i32 { x * 2 };
+    println("double(5) = {apply(double, 5)}");
+
+    // Closures capture variables from their environment
+    let factor = 3;
+    let multiply = |x: i32| -> i32 { x * factor };
+    println("multiply(4) = {apply(multiply, 4)}");
+
+    // Result and Option combinators use closures
+    let parsed = i32::parse("42").map(|n| n * 10);
+    println("Parsed and scaled: {parsed}");
+}
+
+// ── Option ──────────────────────────────────────────────────────────────
+
+fn find_positive(a: i32, b: i32) -> Option<i32> {
+    if a > 0 { Some(a) }
+    else if b > 0 { Some(b) }
+    else { None }
+}
+
+fn options() {
+    let found = find_positive(-1, 5);
+    match found {
+        Some(v) => println("Found: {v}"),
+        None => println("None found"),
+    }
+
+    // Combinators
+    let doubled = find_positive(3, 7).map(|x| x * 2);
+    println("Doubled: {doubled}");
+
+    let fallback = find_positive(-1, -2).unwrap_or(0);
+    println("Fallback: {fallback}");
+}
+
+// ── Error Handling ──────────────────────────────────────────────────────
+
+// Result<T, E> — explicit error handling with values
+
+fn divide(a: i32, b: i32) -> Result<i32, String> {
+    if b == 0 { Err("division by zero") }
+    else { Ok(a / b) }
+}
+
+fn chain_divide() -> Result<i32, String> {
+    let x = divide(100, 5)?;          // ? propagates Err, unwraps Ok
+    let y = divide(x, 2)?;
+    Ok(y)
+}
+
+// throws — effect-based error handling (errors propagate automatically)
+
+fn parse_age(input: String) -> i32 throws {
+    let n = i32::parse(input).throw(); // convert Result → throws
+    if n < 0 { raise "age cannot be negative" }
+    n
+}
+
+fn errors() {
+    // Result with ? chaining
+    match chain_divide() {
+        Ok(v) => println("100 / 5 / 2 = {v}"),
+        Err(e) => println("Error: {e}"),
+    }
+
+    // Result combinators
+    let mapped = divide(10, 3).map(|v| v + 100);
+    println("Mapped: {mapped}");
+
+    let safe = divide(10, 0).unwrap_or(-1);
+    println("Safe fallback: {safe}");
+
+    // throws with try — catch errors as Result
+    let r1 = try parse_age("25");
+    match r1 {
+        Ok(age) => println("Age: {age}"),
+        Err(e) => println("Error: {e}"),
+    }
+
+    let r2 = try parse_age("-5");
+    match r2 {
+        Ok(age) => println("Age: {age}"),
+        Err(e) => println("Error: {e}"),
+    }
+
+    let r3 = try parse_age("abc");
+    match r3 {
+        Ok(age) => println("Age: {age}"),
+        Err(e) => println("Error: {e}"),
+    }
+}
+
+// ── Strings ─────────────────────────────────────────────────────────────
+
+fn strings() {
+    let s = "Hello, World!";
+    println("Length: {s.len()}");
+    println("Upper: {s.to_uppercase()}");
+    println("Contains 'World': {s.contains("World")}");
+    let padded = "  spaces  ";
+    println("Trimmed: '{padded.trim()}'");
+
+    let parts = "a,b,c".split(",");
+    for p in parts {
+        print("{p} ");
+    }
+    println("");
+
+    // String interpolation works with any expression
+    let x = 10;
+    let y = 20;
+    println("{x} + {y} = {x + y}");
+}
+
+// ── Traits ──────────────────────────────────────────────────────────────
+
+trait Describable {
+    fn describe(&self) -> String;
+}
+
+struct Dog {
+    name: String,
+    breed: String,
+}
+
+struct Cat {
+    name: String,
+    indoor: bool,
+}
+
+impl Describable for Dog {
+    fn describe(&self) -> String {
+        let n = self.name.clone();
+        let b = self.breed.clone();
+        "{n} the {b}"
+    }
+}
+
+impl Describable for Cat {
+    fn describe(&self) -> String {
+        let n = self.name.clone();
+        let loc = if self.indoor { "indoor" } else { "outdoor" };
+        "{n} ({loc} cat)"
+    }
+}
+
+fn traits() {
+    let d = Dog { name: "Rex", breed: "Labrador" };
+    let c = Cat { name: "Whiskers", indoor: true };
+    println(d.describe());
+    println(c.describe());
+}
+
+// ── Iteration ───────────────────────────────────────────────────────────
+
+fn iteration() {
+    // for..in over Vec
+    var items = Vec::new();
+    items.push("apple");
+    items.push("banana");
+    items.push("cherry");
+    for item in items {
+        println("  - {item}");
+    }
+
+    // while loop
+    var n = 1;
+    var total = 0;
+    while n <= 10 {
+        total = total + n;
+        n = n + 1;
+    }
+    println("Sum 1..10 = {total}");
+
+    // loop with break
+    var i = 0;
+    loop {
+        if i >= 5 { break; }
+        print("{i} ");
+        i = i + 1;
+    }
+    println("");
+}
+
+// ── Main ────────────────────────────────────────────────────────────────
+
+fn main() {
+    println("--- Variables ---");
+    variables();
+
+    println("\n--- Functions ---");
+    functions();
+
+    println("\n--- Structs ---");
+    structs();
+
+    println("\n--- Enums & Pattern Matching ---");
+    enums();
+
+    println("\n--- Collections ---");
+    collections();
+
+    println("\n--- Closures ---");
+    closures();
+
+    println("\n--- Option ---");
+    options();
+
+    println("\n--- Error Handling ---");
+    errors();
+
+    println("\n--- Strings ---");
+    strings();
+
+    println("\n--- Traits ---");
+    traits();
+
+    println("\n--- Iteration ---");
+    iteration();
+}

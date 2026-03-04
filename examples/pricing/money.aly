@@ -1,0 +1,39 @@
+level L2;
+
+#[derive(Default, Clone)]
+pub struct Money(i64); // cents (1 = $0.01)
+
+pub enum MoneyError {                                          
+    InvalidDiscount(f64),                                                       
+    Overflow,   
+}
+
+impl Money {
+    pub fn new(v: i64) -> Self { Self(v) }
+    
+    pub fn from_dollars(dollars: f32) -> Self {
+        let cents = dollars * 100;
+        Self(cents.trunc() as i64)
+    }
+
+    pub fn add(&self, other: &Self) -> Self {
+        Money(self.0 + other.0)
+    }
+
+    pub fn subtract(&self, other: &Self) -> Self {
+        Money(self.0 - other.0)
+    }
+
+    pub fn apply_discount(&self, percent: f64) -> Result<Self, MoneyError> {
+        if percent < 0 || percent > 100 {
+            return Err(MoneyError::InvalidDiscount(percent))
+        }
+        let ratio = (1 - (percent/100));
+        let new_value: f64 = (self.0 as f64)  * ratio;
+        Ok(Money(new_value.trunc() as i64))
+    }
+
+    pub fn lt(&self, other: &Self) -> bool {
+        self.0 < other.0
+    }
+}

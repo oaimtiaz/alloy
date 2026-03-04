@@ -1,0 +1,57 @@
+// main.aly — Test harness for the pricing system
+// Level 0: just wire things together and try scenarios
+
+use money::Money;
+use service::{Shop, Cart,ProductId, DiscountId};
+
+fn run_checkout(shop: &Shop, cart: Cart, label: String) {
+    println("\n--- {label} ---");
+    match shop.checkout(cart) {
+        Ok(_) => (),
+        Err(e) => println("  Failed: {e}"),
+    }
+}
+
+fn main() {
+    // Set up the shop
+    var shop = Shop::new();
+    shop.register_product("Widget", Money::from_dollars(25));      
+    shop.register_product("Gadget", Money::from_dollars(10.50));      
+    shop.register_product("Gizmo", Money::from_dollars(49.99));       
+    shop.register_discount("SAVE20", 20.0);
+    shop.register_discount("HALF", 50.0);
+
+    // Scenario 1: Happy path — two items, no discount
+    var cart1 = Cart::default();
+    let widget_id = shop.find_product("Widget").throw();
+    let gadget_id = shop.find_product("Gadget").throw();
+    cart1.add_product(widget_id, 1);
+    cart1.add_product(gadget_id, 2);
+    run_checkout(&shop, cart1, "Two items, no discount");
+
+    // Scenario 2: With coupon
+    var cart2 = Cart::default();
+    cart2.add_product(shop.find_product("Widget").throw(), 1);
+    cart2.add_product(shop.find_product("Gizmo").throw(), 1);
+    let save_id = shop.find_discount("SAVE20").throw();
+    cart2.add_discount(save_id);
+    run_checkout(&shop, cart2, "With SAVE20 coupon");
+
+    // Scenario 3: Over budget
+    var cart3 = Cart::default();
+    cart3.add_product(shop.find_product("Gizmo").throw(), 1);
+    cart3.add_product(shop.find_product("Gizmo").throw(), 1);
+    cart3.add_product(shop.find_product("Gizmo").throw(), 1);
+    run_checkout(&shop, cart3, "Over budget (3x Gizmo)");
+
+    // Scenario 4: Invalid product in cart
+    var cart4 = Cart::default();
+    cart4.add_product(ProductId("fake_product"), 1);
+    run_checkout(&shop, cart4, "Bogus product");
+
+    // Scenario 5: Invalid discount
+    var cart5 = Cart::default();
+    cart5.add_product(shop.find_product("Widget").throw(), 1);
+    cart5.add_discount(DiscountId("fake_discount"));
+    run_checkout(&shop, cart5, "Bogus discount");
+}

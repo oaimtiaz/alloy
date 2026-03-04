@@ -1,0 +1,98 @@
+// v0_prototype.aly — Quick data pipeline prototype
+// Level 0: just make it work, iterate fast
+//
+// Scenario: processing user signup data for analytics
+
+struct RawRecord {
+    name: String,
+    email: String,
+    age: String,
+    plan: String,
+}
+
+enum Plan {
+    Free,
+    Pro,
+    Enterprise,
+}
+
+struct User {
+    name: String,
+    email: String,
+    age: i32,
+    plan: Plan,
+}
+
+// Simulate fetching raw data
+fn get_raw_data() {
+    var records = Vec::new();
+    records.push(RawRecord { name: "Alice", email: "alice@startup.io", age: "28", plan: "pro" });
+    records.push(RawRecord { name: "Bob", email: "bob@corp.com", age: "35", plan: "enterprise" });
+    records.push(RawRecord { name: "Charlie", email: "charlie@free.com", age: "17", plan: "free" });
+    records.push(RawRecord { name: "Dana", email: "dana@startup.io", age: "bad", plan: "pro" });
+    records.push(RawRecord { name: "Eve", email: "eve@mail.com", age: "42", plan: "unknown" });
+    records.push(RawRecord { name: "Frank", email: "frank@corp.com", age: "22", plan: "free" });
+    records
+}
+
+fn parse_plan(s) {
+    match s {
+        "free" => Plan::Free,
+        "pro" => Plan::Pro,
+        "enterprise" => Plan::Enterprise,
+        s => raise "unknown plan: {s}",
+    }
+}
+
+fn parse_record(raw: RawRecord) {
+    let age_str = raw.age;
+    let age = i32::parse(age_str).throw();
+    if age < 18 { raise "invalid age: {age}" }
+
+    let plan = parse_plan(raw.plan);
+    User {
+        name: raw.name,
+        email: raw.email,
+        age: age,
+        plan: plan,
+    }
+}
+
+fn summarize(users: Vec<User>) {
+    println("\nValid users:");
+    var total_age = 0;
+    for u in users {
+        let name = u.name;
+        let email = u.email;
+        let age = u.age;
+        println("  {name} ({email}), age {age}");
+        total_age = total_age + age;
+    }
+}
+
+fn main() {
+    let raw_data = get_raw_data();
+    println("Loaded {raw_data.len()} raw records");
+
+    // Parse all records, collect successes and failures
+    var users = Vec::new();
+    var errors = Vec::new();
+
+    for raw in raw_data {
+        let result = try parse_record(raw);
+        match result {
+            Ok(user) => users.push(user),
+            Err(e) => errors.push(e),
+        }
+    }
+
+    println("Parsed: {users.len()} ok, {errors.len()} failed");
+
+    // Show errors
+    for e in errors {
+        println("  error: {e}");
+    }
+
+    // Show valid users
+    summarize(users);
+}
