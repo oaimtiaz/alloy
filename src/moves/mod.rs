@@ -2328,4 +2328,85 @@ mod tests {
         );
         assert_no_errors(&r);
     }
+
+    // ── Copy derive tests ─────────────────────────────────────────────
+
+    #[test]
+    fn derive_copy_struct_no_move() {
+        // A struct with #[derive(Copy)] and all-copy fields should not move
+        let r = check_str(
+            "#[derive(Copy)]
+             struct Point { x: i32, y: i32 }
+             fn f() {
+                 let a = Point { x: 1, y: 2 };
+                 let b = a;
+                 let c = a;
+             }",
+        );
+        assert_no_errors(&r);
+    }
+
+    #[test]
+    fn struct_without_derive_copy_still_moves() {
+        // Without #[derive(Copy)], a struct moves even if all fields are copy
+        let r = check_str(
+            "struct Point { x: i32, y: i32 }
+             fn f() {
+                 let a = Point { x: 1, y: 2 };
+                 let b = a;
+                 let c = a;
+             }",
+        );
+        assert_has_error(&r, "use of moved value `a`");
+    }
+
+    #[test]
+    fn derive_copy_struct_with_non_copy_field_rejected() {
+        // A struct with a String field cannot derive Copy
+        let r = check_str(
+            "#[derive(Copy)]
+             struct Named { name: String }
+             fn f() {
+                 let a = Named { name: \"hi\" };
+                 let b = a;
+                 let c = a;
+             }",
+        );
+        assert_has_error(&r, "use of moved value `a`");
+    }
+
+    #[test]
+    fn derive_copy_passed_to_fn_no_move() {
+        // Passing a Copy struct to a consuming fn should not move it
+        let r = check_str(
+            "#[derive(Copy)]
+             struct Pair { a: i32, b: i32 }
+             fn consume(p: Pair) -> Pair { p }
+             fn f() {
+                 let p = Pair { a: 1, b: 2 };
+                 consume(p);
+                 consume(p);
+             }",
+        );
+        assert_no_errors(&r);
+    }
+
+    #[test]
+    fn derive_copy_in_loop() {
+        // A Copy struct used in a loop should not trigger moved-in-loop
+        let r = check_str(
+            "#[derive(Copy)]
+             struct Flags { debug: bool, verbose: bool }
+             fn check(f: Flags) -> bool { f.debug }
+             fn f() {
+                 let flags = Flags { debug: true, verbose: false };
+                 var i = 0;
+                 while i < 3 {
+                     check(flags);
+                     i += 1;
+                 }
+             }",
+        );
+        assert_no_errors(&r);
+    }
 }

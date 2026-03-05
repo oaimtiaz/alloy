@@ -50,6 +50,7 @@ pub struct BuiltinRegistry {
     pub ord_trait: DefId,
     pub default_trait: DefId,
     pub clone_trait: DefId,
+    pub copy_trait: DefId,
 
     // ── Default / Clone methods (dispatched by DefId, not method_names) ──
     pub default_method: DefId,
@@ -126,6 +127,7 @@ impl BuiltinRegistry {
         let default_method = alloc();
         let clone_trait = alloc();
         let clone_method = alloc();
+        let copy_trait = alloc();
 
         functions.insert("i32::default", alloc());
         functions.insert("i64::default", alloc());
@@ -295,6 +297,7 @@ impl BuiltinRegistry {
             default_method,
             clone_trait,
             clone_method,
+            copy_trait,
             parse_error_type,
             parse_error_invalid_integer,
             parse_error_invalid_float,

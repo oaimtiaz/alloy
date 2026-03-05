@@ -377,7 +377,11 @@ impl Resolver {
     ) -> bool {
         let target_level = self.module_levels.get(&target_module_id);
         if matches!(target_level, Some(Level::L1) | Some(Level::L2)) {
-            let is_pub = self.item_visibility.get(&target_def_id).copied().unwrap_or(true);
+            let is_pub = self
+                .item_visibility
+                .get(&target_def_id)
+                .copied()
+                .unwrap_or(true);
             if !is_pub {
                 self.diagnostics.push(ResolveDiagnostic {
                     span,
@@ -398,7 +402,9 @@ impl Resolver {
             definitions: self.definitions,
             enum_variants: self.enum_variants,
             diagnostics: self.diagnostics,
-            stdlib: self.stdlib.expect("stdlib must be registered before finish"),
+            stdlib: self
+                .stdlib
+                .expect("stdlib must be registered before finish"),
             item_visibility: self.item_visibility,
             used_imports: self.used_imports,
             module_levels: self.module_levels,
@@ -540,22 +546,19 @@ fn register_builtins(r: &mut Resolver) {
         }
     }
 
-    r.module_bindings
-        .insert("Vec".to_string(), stdlib.vec_type);
+    r.module_bindings.insert("Vec".to_string(), stdlib.vec_type);
     r.register_def(Definition::Builtin {
         def_id: stdlib.vec_type,
         name: "Vec".to_string(),
     });
 
-    r.module_bindings
-        .insert("Map".to_string(), stdlib.map_type);
+    r.module_bindings.insert("Map".to_string(), stdlib.map_type);
     r.register_def(Definition::Builtin {
         def_id: stdlib.map_type,
         name: "Map".to_string(),
     });
 
-    r.module_bindings
-        .insert("Set".to_string(), stdlib.set_type);
+    r.module_bindings.insert("Set".to_string(), stdlib.set_type);
     r.register_def(Definition::Builtin {
         def_id: stdlib.set_type,
         name: "Set".to_string(),
@@ -576,8 +579,7 @@ fn register_builtins(r: &mut Resolver) {
         name: "Result".to_string(),
         span: Span::synthetic(),
     });
-    r.module_bindings
-        .insert("Ok".to_string(), stdlib.result_ok);
+    r.module_bindings.insert("Ok".to_string(), stdlib.result_ok);
     r.register_def(Definition::Variant {
         def_id: stdlib.result_ok,
         parent_def_id: stdlib.result_type,
@@ -658,14 +660,8 @@ fn register_builtins(r: &mut Resolver) {
         "InvalidInteger".to_string(),
         stdlib.parse_error_invalid_integer,
     );
-    parse_error_variants.insert(
-        "InvalidFloat".to_string(),
-        stdlib.parse_error_invalid_float,
-    );
-    parse_error_variants.insert(
-        "InvalidBool".to_string(),
-        stdlib.parse_error_invalid_bool,
-    );
+    parse_error_variants.insert("InvalidFloat".to_string(), stdlib.parse_error_invalid_float);
+    parse_error_variants.insert("InvalidBool".to_string(), stdlib.parse_error_invalid_bool);
     r.enum_variants
         .insert(stdlib.parse_error_type, parse_error_variants);
 
@@ -704,28 +700,39 @@ fn register_builtins(r: &mut Resolver) {
         name: "Hash".to_string(),
         span: Span::synthetic(),
     });
-    r.module_bindings.insert("Hash".to_string(), stdlib.hash_trait);
+    r.module_bindings
+        .insert("Hash".to_string(), stdlib.hash_trait);
 
     r.register_def(Definition::Trait {
         def_id: stdlib.ord_trait,
         name: "Ord".to_string(),
         span: Span::synthetic(),
     });
-    r.module_bindings.insert("Ord".to_string(), stdlib.ord_trait);
+    r.module_bindings
+        .insert("Ord".to_string(), stdlib.ord_trait);
 
     r.register_def(Definition::Trait {
         def_id: stdlib.default_trait,
         name: "Default".to_string(),
         span: Span::synthetic(),
     });
-    r.module_bindings.insert("Default".to_string(), stdlib.default_trait);
+    r.module_bindings
+        .insert("Default".to_string(), stdlib.default_trait);
 
     r.register_def(Definition::Trait {
         def_id: stdlib.clone_trait,
         name: "Clone".to_string(),
         span: Span::synthetic(),
     });
-    r.module_bindings.insert("Clone".to_string(), stdlib.clone_trait);
+    r.module_bindings
+        .insert("Clone".to_string(), stdlib.clone_trait);
+    r.register_def(Definition::Trait {
+        def_id: stdlib.copy_trait,
+        name: "Copy".to_string(),
+        span: Span::synthetic(),
+    });
+    r.module_bindings
+        .insert("Copy".to_string(), stdlib.copy_trait);
 
     r.stdlib = Some(stdlib);
 }
@@ -771,8 +778,7 @@ fn collect_item_defs(module: &Module, r: &mut Resolver) {
 
                 // Synthesize ::default() for #[derive(Default)]
                 let has_derive_default = s.attributes.iter().any(|attr| {
-                    attr.node.name == "derive"
-                        && attr.node.args.iter().any(|a| a == "Default")
+                    attr.node.name == "derive" && attr.node.args.iter().any(|a| a == "Default")
                 });
                 if has_derive_default {
                     let fn_def_id = r.fresh_def_id();
@@ -931,13 +937,15 @@ fn collect_use(u: &UseDef, r: &mut Resolver) {
                         .get(&current_module)
                         .and_then(|s| s.get(&segment.name).copied());
                     match next {
-                        Some(def_id) => match r.module_def_ids.get(&r.resolve_alias(def_id)).copied() {
-                            Some(mid) => current_module = mid,
-                            None => {
-                                resolved = false;
-                                break;
+                        Some(def_id) => {
+                            match r.module_def_ids.get(&r.resolve_alias(def_id)).copied() {
+                                Some(mid) => current_module = mid,
+                                None => {
+                                    resolved = false;
+                                    break;
+                                }
                             }
-                        },
+                        }
                         None => {
                             resolved = false;
                             break;
@@ -1264,17 +1272,17 @@ fn resolve_path(path: &[Ident], node_id: NodeId, r: &mut Resolver) {
                     r.used_imports.insert(parent_def_id);
                 }
                 // Pre-compute module lookup (avoids borrow conflicts)
-                let module_result = r
-                    .module_def_ids
-                    .get(&parent_resolved)
-                    .copied()
-                    .map(|module_id| {
-                        let target = r
-                            .module_scopes
-                            .get(&module_id)
-                            .and_then(|s| s.get(&second.name).copied());
-                        (module_id, target)
-                    });
+                let module_result =
+                    r.module_def_ids
+                        .get(&parent_resolved)
+                        .copied()
+                        .map(|module_id| {
+                            let target = r
+                                .module_scopes
+                                .get(&module_id)
+                                .and_then(|s| s.get(&second.name).copied());
+                            (module_id, target)
+                        });
 
                 if let Some((module_id, target_opt)) = module_result {
                     if let Some(target_def_id) = target_opt {
@@ -1366,7 +1374,11 @@ fn resolve_path(path: &[Ident], node_id: NodeId, r: &mut Resolver) {
                 .collect::<Vec<_>>()
                 .join("::");
             r.diagnostics.push(ResolveDiagnostic {
-                span: Span::new(path[0].span.file_id, path[0].span.start, path.last().unwrap().span.end),
+                span: Span::new(
+                    path[0].span.file_id,
+                    path[0].span.start,
+                    path.last().unwrap().span.end,
+                ),
                 kind: ResolveDiagnosticKind::PathTooLong { path: full },
             });
         }
@@ -1491,7 +1503,10 @@ fn resolve_pattern_bindings_with_var(pattern: &Spanned<Pattern>, r: &mut Resolve
             // Check if this name resolves to a variant (e.g., `None`).
             // If so, treat it as a variant match rather than a new binding.
             if let Some(existing_def_id) = r.lookup(&name.name) {
-                if matches!(r.definitions.get(&existing_def_id), Some(Definition::Variant { .. })) {
+                if matches!(
+                    r.definitions.get(&existing_def_id),
+                    Some(Definition::Variant { .. })
+                ) {
                     r.record(pattern.id, existing_def_id);
                     return;
                 }
@@ -1863,12 +1878,7 @@ mod tests {
         let variant_resolutions: Vec<_> = r
             .resolutions
             .values()
-            .filter(|def_id| {
-                matches!(
-                    r.definitions.get(def_id),
-                    Some(Definition::Variant { .. })
-                )
-            })
+            .filter(|def_id| matches!(r.definitions.get(def_id), Some(Definition::Variant { .. })))
             .collect();
         assert!(!variant_resolutions.is_empty());
     }
@@ -1976,9 +1986,9 @@ mod tests {
         let non_builtin_errors: Vec<_> = r
             .diagnostics
             .iter()
-            .filter(|d| {
-                !matches!(&d.kind, ResolveDiagnosticKind::Undefined { name } if name == "i32")
-            })
+            .filter(
+                |d| !matches!(&d.kind, ResolveDiagnosticKind::Undefined { name } if name == "i32"),
+            )
             .collect();
         assert!(non_builtin_errors.is_empty(), "{:?}", non_builtin_errors);
     }
@@ -2018,9 +2028,7 @@ mod tests {
 
     #[test]
     fn generic_param_in_type_and_body() {
-        let r = resolve_str(
-            "fn identity<T>(x: T) -> T { x }",
-        );
+        let r = resolve_str("fn identity<T>(x: T) -> T { x }");
         assert_no_errors(&r);
     }
 
@@ -2050,9 +2058,10 @@ mod tests {
             }",
         );
         // `i` should not be visible after the for loop
-        let has_i_error = r.diagnostics.iter().any(|d| {
-            matches!(&d.kind, ResolveDiagnosticKind::Undefined { name } if name == "i")
-        });
+        let has_i_error = r
+            .diagnostics
+            .iter()
+            .any(|d| matches!(&d.kind, ResolveDiagnosticKind::Undefined { name } if name == "i"));
         assert!(has_i_error);
     }
 
@@ -2123,11 +2132,7 @@ mod tests {
         for d in &r.diagnostics {
             match &d.kind {
                 ResolveDiagnosticKind::Undefined { name } => {
-                    assert!(
-                        name == "f64",
-                        "unexpected undefined: {}",
-                        name
-                    );
+                    assert!(name == "f64", "unexpected undefined: {}", name);
                 }
                 other => panic!("unexpected diagnostic: {:?}", other),
             }
@@ -2192,11 +2197,7 @@ mod tests {
         #[test]
         fn cross_module_qualified_path() {
             let dir = setup_temp_dir("cross_module_path");
-            fs::write(
-                dir.join("main.aly"),
-                "fn main() { math::add(1, 2) }",
-            )
-            .unwrap();
+            fs::write(dir.join("main.aly"), "fn main() { math::add(1, 2) }").unwrap();
             fs::write(
                 dir.join("math.aly"),
                 "fn add(x: i32, y: i32) -> i32 { x + y }",
@@ -2217,11 +2218,7 @@ mod tests {
                 "use math::Point;\nfn main() { let p = Point { x: 1, y: 2 }; }",
             )
             .unwrap();
-            fs::write(
-                dir.join("math.aly"),
-                "struct Point { x: i32, y: i32 }",
-            )
-            .unwrap();
+            fs::write(dir.join("math.aly"), "struct Point { x: i32, y: i32 }").unwrap();
 
             let result = resolve_tree_files(&dir);
             assert_no_errors(&result);
@@ -2232,11 +2229,7 @@ mod tests {
         #[test]
         fn cross_module_undefined_member() {
             let dir = setup_temp_dir("cross_module_undef");
-            fs::write(
-                dir.join("main.aly"),
-                "use math::nonexistent;",
-            )
-            .unwrap();
+            fs::write(dir.join("main.aly"), "use math::nonexistent;").unwrap();
             fs::write(dir.join("math.aly"), "fn add() {}").unwrap();
 
             let result = resolve_tree_files(&dir);
@@ -2248,11 +2241,7 @@ mod tests {
         #[test]
         fn cross_module_undefined_module() {
             let dir = setup_temp_dir("cross_module_no_mod");
-            fs::write(
-                dir.join("main.aly"),
-                "use nomodule::thing;",
-            )
-            .unwrap();
+            fs::write(dir.join("main.aly"), "use nomodule::thing;").unwrap();
 
             let result = resolve_tree_files(&dir);
             assert_has_error(&result, "UnresolvedUse");
@@ -2263,11 +2252,7 @@ mod tests {
         #[test]
         fn single_file_through_resolve_tree() {
             let dir = setup_temp_dir("single_file_tree");
-            fs::write(
-                dir.join("main.aly"),
-                "fn main() { let x = 42; }",
-            )
-            .unwrap();
+            fs::write(dir.join("main.aly"), "fn main() { let x = 42; }").unwrap();
 
             let result = resolve_tree_files(&dir);
             assert_no_errors(&result);
@@ -2290,7 +2275,11 @@ mod tests {
         #[test]
         fn l1_public_fn_accessible() {
             let dir = setup_temp_dir("l1_public");
-            fs::write(dir.join("main.aly"), "use math::add;\nfn main() { add(1, 2) }").unwrap();
+            fs::write(
+                dir.join("main.aly"),
+                "use math::add;\nfn main() { add(1, 2) }",
+            )
+            .unwrap();
             fs::write(
                 dir.join("math.aly"),
                 "level L1;\npub fn add(x: i32, y: i32) -> i32 { x + y }",

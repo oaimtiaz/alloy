@@ -185,42 +185,97 @@ impl Substitution {
         let top = self.resolve(store, id);
         match store.get(top).clone() {
             Type::Struct { def_id, type_args } => {
-                let resolved: Vec<TypeId> = type_args.iter().map(|&a| self.resolve_deep(store, a)).collect();
-                if resolved == type_args { top } else { store.intern(Type::Struct { def_id, type_args: resolved }) }
+                let resolved: Vec<TypeId> = type_args
+                    .iter()
+                    .map(|&a| self.resolve_deep(store, a))
+                    .collect();
+                if resolved == type_args {
+                    top
+                } else {
+                    store.intern(Type::Struct {
+                        def_id,
+                        type_args: resolved,
+                    })
+                }
             }
             Type::Enum { def_id, type_args } => {
-                let resolved: Vec<TypeId> = type_args.iter().map(|&a| self.resolve_deep(store, a)).collect();
-                if resolved == type_args { top } else { store.intern(Type::Enum { def_id, type_args: resolved }) }
+                let resolved: Vec<TypeId> = type_args
+                    .iter()
+                    .map(|&a| self.resolve_deep(store, a))
+                    .collect();
+                if resolved == type_args {
+                    top
+                } else {
+                    store.intern(Type::Enum {
+                        def_id,
+                        type_args: resolved,
+                    })
+                }
             }
             Type::Tuple(elems) => {
-                let resolved: Vec<TypeId> = elems.iter().map(|&e| self.resolve_deep(store, e)).collect();
-                if resolved == elems { top } else { store.intern(Type::Tuple(resolved)) }
+                let resolved: Vec<TypeId> =
+                    elems.iter().map(|&e| self.resolve_deep(store, e)).collect();
+                if resolved == elems {
+                    top
+                } else {
+                    store.intern(Type::Tuple(resolved))
+                }
             }
             Type::Vec(inner) => {
                 let r = self.resolve_deep(store, inner);
-                if r == inner { top } else { store.intern(Type::Vec(r)) }
+                if r == inner {
+                    top
+                } else {
+                    store.intern(Type::Vec(r))
+                }
             }
             Type::Map { key, val } => {
                 let rk = self.resolve_deep(store, key);
                 let rv = self.resolve_deep(store, val);
-                if rk == key && rv == val { top } else { store.intern(Type::Map { key: rk, val: rv }) }
+                if rk == key && rv == val {
+                    top
+                } else {
+                    store.intern(Type::Map { key: rk, val: rv })
+                }
             }
             Type::Set(inner) => {
                 let r = self.resolve_deep(store, inner);
-                if r == inner { top } else { store.intern(Type::Set(r)) }
+                if r == inner {
+                    top
+                } else {
+                    store.intern(Type::Set(r))
+                }
             }
             Type::Ref(inner) => {
                 let r = self.resolve_deep(store, inner);
-                if r == inner { top } else { store.intern(Type::Ref(r)) }
+                if r == inner {
+                    top
+                } else {
+                    store.intern(Type::Ref(r))
+                }
             }
             Type::RefMut(inner) => {
                 let r = self.resolve_deep(store, inner);
-                if r == inner { top } else { store.intern(Type::RefMut(r)) }
+                if r == inner {
+                    top
+                } else {
+                    store.intern(Type::RefMut(r))
+                }
             }
             Type::Function { params, ret } => {
-                let rp: Vec<TypeId> = params.iter().map(|&p| self.resolve_deep(store, p)).collect();
+                let rp: Vec<TypeId> = params
+                    .iter()
+                    .map(|&p| self.resolve_deep(store, p))
+                    .collect();
                 let rr = self.resolve_deep(store, ret);
-                if rp == params && rr == ret { top } else { store.intern(Type::Function { params: rp, ret: rr }) }
+                if rp == params && rr == ret {
+                    top
+                } else {
+                    store.intern(Type::Function {
+                        params: rp,
+                        ret: rr,
+                    })
+                }
             }
             _ => top,
         }
@@ -462,7 +517,11 @@ pub fn format_type(
                 .iter()
                 .map(|&p| format_type(p, result, definitions))
                 .collect();
-            format!("fn({}) -> {}", ps.join(", "), format_type(*ret, result, definitions))
+            format!(
+                "fn({}) -> {}",
+                ps.join(", "),
+                format_type(*ret, result, definitions)
+            )
         }
     }
 }
@@ -552,11 +611,11 @@ struct Checker<'a> {
 
 #[derive(Debug)]
 struct DeferredFieldCheck {
-    obj_ty: TypeId,                  // the TypeVar we couldn't resolve
+    obj_ty: TypeId, // the TypeVar we couldn't resolve
     field_name: String,
-    result_ty: TypeId,               // fresh TypeVar returned as placeholder
+    result_ty: TypeId, // fresh TypeVar returned as placeholder
     span: Span,
-    module_id: Option<ModuleId>,     // caller's module (for field visibility checks)
+    module_id: Option<ModuleId>, // caller's module (for field visibility checks)
 }
 
 impl<'a> Checker<'a> {
@@ -1517,7 +1576,8 @@ impl<'a> Checker<'a> {
             def_id: stdlib.parse_error_type,
             type_args: vec![],
         });
-        self.def_types.insert(stdlib.parse_error_type, parse_error_ty);
+        self.def_types
+            .insert(stdlib.parse_error_type, parse_error_ty);
 
         let mut pe_variants = HashMap::new();
         pe_variants.insert(
@@ -2486,7 +2546,7 @@ impl<'a> Checker<'a> {
             });
         }
 
-        // ── Builtin traits: Eq, Hash (marker traits) ────────────────────
+        // ── Builtin traits ────────────────────
         let eq_id = stdlib.eq_trait;
         let hash_id = stdlib.hash_trait;
 
@@ -2520,7 +2580,6 @@ impl<'a> Checker<'a> {
                 methods: HashMap::new(),
             });
         }
-        // Hash: same as Eq but exclude f64 (floats aren't hashable)
         let hash_types = [i32_ty, i64_ty, bool_ty, self.types.char_ty, str_ty];
         for &ty in &hash_types {
             self.impl_infos.push(ImplInfo {
@@ -2530,7 +2589,6 @@ impl<'a> Checker<'a> {
             });
         }
 
-        // ── Ord marker trait ────────────────────────────────────────────
         let ord_id = stdlib.ord_trait;
         self.trait_infos.insert(
             ord_id,
@@ -2539,12 +2597,33 @@ impl<'a> Checker<'a> {
                 required_methods: HashMap::new(),
             },
         );
-        // Ord auto-impls: i32, i64, f64, char, String (not bool — bools aren't ordered)
-        let ord_types = [i32_ty, i64_ty, self.types.f64_ty, self.types.char_ty, str_ty];
+        let ord_types = [
+            i32_ty,
+            i64_ty,
+            self.types.f64_ty,
+            self.types.char_ty,
+            str_ty,
+        ];
         for &ty in &ord_types {
             self.impl_infos.push(ImplInfo {
                 self_ty: ty,
                 trait_def_id: Some(ord_id),
+                methods: HashMap::new(),
+            });
+        }
+
+        let copy_types = [
+            i32_ty,
+            i64_ty,
+            self.types.f64_ty,
+            f32_ty,
+            bool_ty,
+            self.types.char_ty,
+        ];
+        for &ty in &copy_types {
+            self.impl_infos.push(ImplInfo {
+                self_ty: ty,
+                trait_def_id: Some(stdlib.copy_trait),
                 methods: HashMap::new(),
             });
         }
@@ -2801,7 +2880,10 @@ impl<'a> Checker<'a> {
         // Forbid throws + Result return — two error channels is a contradiction
         if f.effects.throws.is_some() {
             let resolved_ret = self.subst.resolve(&self.types, ret);
-            if let Type::Enum { def_id: ret_def, .. } = self.types.get(resolved_ret) {
+            if let Type::Enum {
+                def_id: ret_def, ..
+            } = self.types.get(resolved_ret)
+            {
                 if *ret_def == self.stdlib.result_type {
                     self.error(f.name.span, TypeDiagnosticKind::ThrowsOnResultFunction);
                 }
@@ -3080,7 +3162,9 @@ impl<'a> Checker<'a> {
     /// Called after `collect_signatures` so that `struct_infos` and `def_types`
     /// are populated.
     fn register_derived_defaults(&mut self) {
-        let entries: Vec<(DefId, DefId)> = self.derived_default_fns.iter()
+        let entries: Vec<(DefId, DefId)> = self
+            .derived_default_fns
+            .iter()
             .map(|(&s, &f)| (s, f))
             .collect();
         for (struct_def_id, fn_def_id) in entries {
@@ -3118,9 +3202,45 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// Called after `collect_signatures` so that `struct_infos` and `def_types`
+    /// are populated.
+    fn register_derived_copies(&mut self) {
+        for item in &self.module.items {
+            // TODO: find_def_id_for_name is O(n) per call - could be optimized
+            let (name, span, attrs) = match &item.node {
+                Item::Struct(s) => (&s.name.name, s.name.span, &s.attributes),
+                Item::Enum(e) => (&e.name.name, e.name.span, &e.attributes),
+                _ => continue,
+            };
+            let has_copy = attrs.iter().any(|attr| {
+                attr.node.name == "derive" && attr.node.args.iter().any(|a| a == "Copy")
+            });
+            if !has_copy {
+                continue;
+            }
+            let Some(def_id) = self.find_def_id_for_name(name, span) else {
+                continue;
+            };
+            let Some(&ty) = self.def_types.get(&def_id) else {
+                continue;
+            };
+            let mut checking = HashSet::new();
+            if !self.can_derive(ty, self.stdlib.copy_trait, &mut checking) {
+                continue; // validate_derive_attrs will report the error
+            }
+            self.impl_infos.push(ImplInfo {
+                self_ty: ty,
+                trait_def_id: Some(self.stdlib.copy_trait),
+                methods: HashMap::new(),
+            });
+        }
+    }
+
     fn validate_derive_attrs(&mut self) {
-        let valid_names: HashSet<&str> =
-            ["Clone", "Eq", "Hash", "Ord", "Default"].iter().copied().collect();
+        let valid_names: HashSet<&str> = ["Clone", "Eq", "Hash", "Ord", "Default", "Copy"]
+            .iter()
+            .copied()
+            .collect();
         for item in &self.module.items {
             let (attrs, item_name, item_span) = match &item.node {
                 Item::Struct(s) => (&s.attributes, &s.name.name, s.name.span),
@@ -3133,9 +3253,7 @@ impl<'a> Checker<'a> {
                         if !valid_names.contains(arg.as_str()) {
                             self.error(
                                 attr.span,
-                                TypeDiagnosticKind::UnknownDeriveTrait {
-                                    name: arg.clone(),
-                                },
+                                TypeDiagnosticKind::UnknownDeriveTrait { name: arg.clone() },
                             );
                             continue;
                         }
@@ -3238,6 +3356,9 @@ impl<'a> Checker<'a> {
         }) {
             return true;
         }
+        if trait_def_id == self.stdlib.copy_trait {
+            return false;
+        }
         // Recursive derive check for structs/enums/collections
         let mut checking = HashSet::new();
         self.can_derive(ty, trait_def_id, &mut checking)
@@ -3251,6 +3372,7 @@ impl<'a> Checker<'a> {
             || trait_id == self.stdlib.ord_trait
             || trait_id == self.stdlib.default_trait
             || trait_id == self.stdlib.clone_trait
+            || trait_id == self.stdlib.copy_trait
     }
 
     fn can_derive(
@@ -3282,8 +3404,7 @@ impl<'a> Checker<'a> {
             }
             Type::Vec(elem) => self.can_derive(elem, trait_id, checking),
             Type::Map { key, val } => {
-                self.can_derive(key, trait_id, checking)
-                    && self.can_derive(val, trait_id, checking)
+                self.can_derive(key, trait_id, checking) && self.can_derive(val, trait_id, checking)
             }
             Type::Set(elem) => self.can_derive(elem, trait_id, checking),
             Type::Tuple(elems) => elems
@@ -3329,9 +3450,9 @@ impl<'a> Checker<'a> {
                 .map(|(&p, &a)| (p, a))
                 .collect();
             // All variants must satisfy the trait
-            info.variants.values().all(|v| {
-                self.fields_implement(&v.fields, trait_id, &subst, checking)
-            })
+            info.variants
+                .values()
+                .all(|v| self.fields_implement(&v.fields, trait_id, &subst, checking))
         } else {
             false
         };
@@ -3936,8 +4057,7 @@ impl<'a> Checker<'a> {
                 let resolved = self.resolve_ty(left_ty);
                 if !self.is_primitive_or_unresolved(resolved) {
                     if !self.type_implements_trait(resolved, self.stdlib.ord_trait) {
-                        let reason =
-                            self.derive_failure_reason(resolved, self.stdlib.ord_trait);
+                        let reason = self.derive_failure_reason(resolved, self.stdlib.ord_trait);
                         self.error(
                             span,
                             TypeDiagnosticKind::BoundNotSatisfied {
@@ -4035,9 +4155,7 @@ impl<'a> Checker<'a> {
                                 tys.iter().map(|&(ty, _)| ty).collect()
                             }
                             StructFieldInfo::Unit => vec![],
-                            StructFieldInfo::Named(fields) => {
-                                fields.iter().map(|f| f.ty).collect()
-                            }
+                            StructFieldInfo::Named(fields) => fields.iter().map(|f| f.ty).collect(),
                         };
 
                         if field_types.len() != args.len() {
@@ -4078,7 +4196,10 @@ impl<'a> Checker<'a> {
 
         if let Some(&raw_def_id) = self.resolutions.get(&callee.id) {
             // Resolve SelfType to the actual struct DefId
-            let def_id = if matches!(self.definitions.get(&raw_def_id), Some(Definition::SelfType { .. })) {
+            let def_id = if matches!(
+                self.definitions.get(&raw_def_id),
+                Some(Definition::SelfType { .. })
+            ) {
                 if let Some(self_ty) = self.current_self_ty {
                     match self.types.get(self.resolve_ty(self_ty)).clone() {
                         Type::Struct { def_id, .. } => def_id,
@@ -4206,11 +4327,10 @@ impl<'a> Checker<'a> {
             // Clone failed — check if the type has #[derive(Clone)].
             // If so, the derive site already reported the error; skip duplicate here.
             let has_derive_clone = match self.types.get(clone_ty).clone() {
-                Type::Struct { def_id, .. } | Type::Enum { def_id, .. } => {
-                    self.derive_attrs
-                        .get(&def_id)
-                        .is_some_and(|attrs| attrs.contains("Clone"))
-                }
+                Type::Struct { def_id, .. } | Type::Enum { def_id, .. } => self
+                    .derive_attrs
+                    .get(&def_id)
+                    .is_some_and(|attrs| attrs.contains("Clone")),
                 _ => false,
             };
             if !has_derive_clone {
@@ -4242,7 +4362,10 @@ impl<'a> Checker<'a> {
                     self.method_resolutions.insert(node_id, method_def_id);
 
                     // Check immutability: &mut self methods cannot be called on immutable bindings
-                    if matches!(self.fn_self_params.get(&method_def_id), Some(SelfParam::RefMut)) {
+                    if matches!(
+                        self.fn_self_params.get(&method_def_id),
+                        Some(SelfParam::RefMut)
+                    ) {
                         if let Some(name) = self.immutable_binding_name(receiver) {
                             self.error(span, TypeDiagnosticKind::CannotMutateImmutable { name });
                         }
@@ -4347,13 +4470,18 @@ impl<'a> Checker<'a> {
                             trait_info.required_methods.get(&method.name)
                         {
                             let trait_method_def_id = *trait_method_def_id;
-                            self.method_resolutions
-                                .insert(node_id, trait_method_def_id);
+                            self.method_resolutions.insert(node_id, trait_method_def_id);
 
                             // Check immutability: &mut self trait methods cannot be called on immutable bindings
-                            if matches!(self.fn_self_params.get(&trait_method_def_id), Some(SelfParam::RefMut)) {
+                            if matches!(
+                                self.fn_self_params.get(&trait_method_def_id),
+                                Some(SelfParam::RefMut)
+                            ) {
                                 if let Some(name) = self.immutable_binding_name(receiver) {
-                                    self.error(span, TypeDiagnosticKind::CannotMutateImmutable { name });
+                                    self.error(
+                                        span,
+                                        TypeDiagnosticKind::CannotMutateImmutable { name },
+                                    );
                                 }
                             }
 
@@ -4466,12 +4594,7 @@ impl<'a> Checker<'a> {
                         StructFieldInfo::Named(fields) => {
                             for f in fields {
                                 if f.name == field.name {
-                                    self.check_field_visibility(
-                                        def_id,
-                                        &f.name,
-                                        f.is_public,
-                                        span,
-                                    );
+                                    self.check_field_visibility(def_id, &f.name, f.is_public, span);
                                     return self.substitute_ty(f.ty, &map);
                                 }
                             }
@@ -4480,12 +4603,7 @@ impl<'a> Checker<'a> {
                             if let Ok(idx) = field.name.parse::<usize>() {
                                 if idx < fields.len() {
                                     let (field_ty, is_pub) = fields[idx];
-                                    self.check_field_visibility(
-                                        def_id,
-                                        &field.name,
-                                        is_pub,
-                                        span,
-                                    );
+                                    self.check_field_visibility(def_id, &field.name, is_pub, span);
                                     return self.substitute_ty(field_ty, &map);
                                 }
                             }
@@ -4548,7 +4666,10 @@ impl<'a> Checker<'a> {
                                     for f in fields {
                                         if f.name == field.name {
                                             self.check_field_visibility(
-                                                def_id, &f.name, f.is_public, span,
+                                                def_id,
+                                                &f.name,
+                                                f.is_public,
+                                                span,
                                             );
                                             return self.substitute_ty(f.ty, &map);
                                         }
@@ -4559,7 +4680,10 @@ impl<'a> Checker<'a> {
                                         if idx < fields.len() {
                                             let (field_ty, is_pub) = fields[idx];
                                             self.check_field_visibility(
-                                                def_id, &field.name, is_pub, span,
+                                                def_id,
+                                                &field.name,
+                                                is_pub,
+                                                span,
                                             );
                                             return self.substitute_ty(field_ty, &map);
                                         }
@@ -4657,12 +4781,7 @@ impl<'a> Checker<'a> {
                     .iter()
                     .find(|f| f.name == field_init.name.name)
                 {
-                    self.check_field_visibility(
-                        def_id,
-                        &f.name,
-                        f.is_public,
-                        field_init.name.span,
-                    );
+                    self.check_field_visibility(def_id, &f.name, f.is_public, field_init.name.span);
                     let expected = self.substitute_ty(f.ty, &map);
                     self.unify(expected, init_ty, field_init.value.span);
                 } else {
@@ -4804,7 +4923,11 @@ impl<'a> Checker<'a> {
             Expr::Path(segs) if segs.len() == 1 => {
                 let def_id = self.resolutions.get(&expr.id)?;
                 match self.definitions.get(def_id)? {
-                    Definition::Local { mutable: false, name, .. } => Some(name.clone()),
+                    Definition::Local {
+                        mutable: false,
+                        name,
+                        ..
+                    } => Some(name.clone()),
                     Definition::SelfParam { def_id, .. } => {
                         match self.fn_self_params.get(&def_id) {
                             Some(SelfParam::Ref) | None => Some("self".to_string()),
@@ -4853,7 +4976,10 @@ impl<'a> Checker<'a> {
             }
             Stmt::Assign(assign) => {
                 if let Some(name) = self.immutable_binding_name(&assign.target) {
-                    self.error(assign.target.span, TypeDiagnosticKind::CannotMutateImmutable { name });
+                    self.error(
+                        assign.target.span,
+                        TypeDiagnosticKind::CannotMutateImmutable { name },
+                    );
                 }
                 let target_ty = self.infer_expr(&assign.target);
                 let value_ty = self.infer_expr(&assign.value);
@@ -4861,7 +4987,10 @@ impl<'a> Checker<'a> {
             }
             Stmt::AssignOp(assign) => {
                 if let Some(name) = self.immutable_binding_name(&assign.target) {
-                    self.error(assign.target.span, TypeDiagnosticKind::CannotMutateImmutable { name });
+                    self.error(
+                        assign.target.span,
+                        TypeDiagnosticKind::CannotMutateImmutable { name },
+                    );
                 }
                 let target_ty = self.infer_expr(&assign.target);
                 let value_ty = self.infer_expr(&assign.value);
@@ -5079,7 +5208,10 @@ impl<'a> Checker<'a> {
                         if let StructFieldInfo::Named(fields) = &info.fields {
                             if let Some(f) = fields.iter().find(|f| f.name == check.field_name) {
                                 self.check_field_visibility(
-                                    def_id, &f.name, f.is_public, check.span,
+                                    def_id,
+                                    &f.name,
+                                    f.is_public,
+                                    check.span,
                                 );
                                 let field_ty = self.substitute_ty(f.ty, &map);
                                 self.unify(check.result_ty, field_ty, check.span);
@@ -5166,7 +5298,7 @@ impl<'a> Checker<'a> {
                     | Type::TypeVar(_)
                     | Type::IntVar(_)
                     | Type::FloatVar(_)
-            );
+            ) || self.type_implements_trait(ty_id, self.stdlib.copy_trait);
             if !is_copy {
                 non_copy_nodes.insert(node_id);
             }
@@ -5178,25 +5310,21 @@ impl<'a> Checker<'a> {
         let mut non_clone_notes = HashMap::new();
         for &node_id in &non_copy_nodes {
             if let Some(&ty_id) = node_types.get(&node_id) {
-                let (cloneable, note) =
-                    clone_cache.get(&ty_id).cloned().unwrap_or_else(|| {
-                        let result =
-                            self.type_implements_trait(ty_id, self.stdlib.clone_trait);
-                        let note = if !result {
-                            let base = format!(
-                                "`{}` does not implement `Clone`",
-                                self.display_type(ty_id)
-                            );
-                            let reason = self.derive_failure_reason(ty_id, self.stdlib.clone_trait);
-                            Some(match reason {
-                                Some(r) => format!("{}: {}", base, r),
-                                None => base,
-                            })
-                        } else {
-                            None
-                        };
-                        (result, note)
-                    });
+                let (cloneable, note) = clone_cache.get(&ty_id).cloned().unwrap_or_else(|| {
+                    let result = self.type_implements_trait(ty_id, self.stdlib.clone_trait);
+                    let note = if !result {
+                        let base =
+                            format!("`{}` does not implement `Clone`", self.display_type(ty_id));
+                        let reason = self.derive_failure_reason(ty_id, self.stdlib.clone_trait);
+                        Some(match reason {
+                            Some(r) => format!("{}: {}", base, r),
+                            None => base,
+                        })
+                    } else {
+                        None
+                    };
+                    (result, note)
+                });
                 clone_cache.insert(ty_id, (cloneable, note.clone()));
                 if cloneable {
                     cloneable_nodes.insert(node_id);
@@ -5280,6 +5408,7 @@ pub fn check(module: &Module, resolved: &ResolveResult) -> TypeCheckResult {
     checker.register_stdlib();
     checker.collect_signatures();
     checker.register_derived_defaults();
+    checker.register_derived_copies();
     checker.validate_derive_attrs();
     checker.check_bodies();
     checker.resolve_deferred_fields();
@@ -6816,12 +6945,10 @@ mod tests {
         }
 
         fn has_private_field_error(result: &super::TypeCheckResult) -> bool {
-            result.diagnostics.iter().any(|d| {
-                matches!(
-                    &d.kind,
-                    super::TypeDiagnosticKind::PrivateField { .. }
-                )
-            })
+            result
+                .diagnostics
+                .iter()
+                .any(|d| matches!(&d.kind, super::TypeDiagnosticKind::PrivateField { .. }))
         }
 
         #[test]
@@ -6832,11 +6959,7 @@ mod tests {
                 "use geom::Point;\nfn main() { let p = Point { x: 1, y: 2 }; let _ = p.x; }",
             )
             .unwrap();
-            fs::write(
-                dir.join("geom.aly"),
-                "pub struct Point { x: i32, y: i32 }",
-            )
-            .unwrap();
+            fs::write(dir.join("geom.aly"), "pub struct Point { x: i32, y: i32 }").unwrap();
             let result = check_tree(&dir);
             assert!(
                 !has_private_field_error(&result),
@@ -7056,10 +7179,10 @@ pub fn main() -> i32 {
         );
         assert!(result.has_errors());
         assert!(
-            result.diagnostics.iter().any(|d| matches!(
-                d.kind,
-                TypeDiagnosticKind::CannotInfer
-            )),
+            result
+                .diagnostics
+                .iter()
+                .any(|d| matches!(d.kind, TypeDiagnosticKind::CannotInfer)),
             "uncalled fn with field access on TypeVar should emit CannotInfer, got: {:?}",
             result.diagnostics
         );
@@ -7131,7 +7254,11 @@ pub fn main() -> i32 {
         let result = check_source("fn f() { let x = 1; x = 2; }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `x`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `x`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7142,7 +7269,11 @@ pub fn main() -> i32 {
         );
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `s`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `s`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7150,7 +7281,11 @@ pub fn main() -> i32 {
         let result = check_source("fn f() { let v = Vec::new(); v.push(1); }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `v`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `v`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7161,7 +7296,11 @@ pub fn main() -> i32 {
         );
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `s`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `s`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7187,7 +7326,11 @@ pub fn main() -> i32 {
         let result = check_source("fn f(x: i32) { x = 2; }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `x`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `x`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7195,7 +7338,11 @@ pub fn main() -> i32 {
         let result = check_source("fn f() { let x = 1; x += 2; }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `x`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `x`"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
@@ -7203,7 +7350,11 @@ pub fn main() -> i32 {
         let result = check_source("fn f() { let v = Vec::new(); v.push(1); }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("cannot mutate immutable binding `v`"), "got: {}", msg);
+        assert!(
+            msg.contains("cannot mutate immutable binding `v`"),
+            "got: {}",
+            msg
+        );
     }
 
     // ── Parse function type tests ──────────────────────────────────
@@ -7234,9 +7385,8 @@ pub fn main() -> i32 {
 
     #[test]
     fn parse_error_type_annotation() {
-        let result = check_source(
-            r#"fn main() { let e: ParseError = ParseError::InvalidInteger("x"); }"#,
-        );
+        let result =
+            check_source(r#"fn main() { let e: ParseError = ParseError::InvalidInteger("x"); }"#);
         assert!(!result.has_errors(), "errors: {:?}", result.diagnostics);
     }
 
@@ -7244,9 +7394,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn raise_in_result_fn_error() {
-        let result = check_source(
-            r#"fn f() -> Result<i32, String> { raise "bad" }"#,
-        );
+        let result = check_source(r#"fn f() -> Result<i32, String> { raise "bad" }"#);
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
         assert!(msg.contains("cannot use 'raise'"), "got: {}", msg);
@@ -7254,9 +7402,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn throws_on_result_fn_error() {
-        let result = check_source(
-            "fn f() -> Result<i32, String> throws { Ok(1) }",
-        );
+        let result = check_source("fn f() -> Result<i32, String> throws { Ok(1) }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
         assert!(msg.contains("cannot also declare 'throws'"), "got: {}", msg);
@@ -7270,9 +7416,8 @@ pub fn main() -> i32 {
 
     #[test]
     fn raise_in_try_in_result_fn_ok() {
-        let result = check_source(
-            "fn f() -> Result<i32, String> { let r = try { raise \"bad\" }; r }",
-        );
+        let result =
+            check_source("fn f() -> Result<i32, String> { let r = try { raise \"bad\" }; r }");
         assert!(!result.has_errors(), "errors: {:?}", result.diagnostics);
     }
 
@@ -7286,29 +7431,32 @@ pub fn main() -> i32 {
 
     #[test]
     fn question_mark_in_throws_fn_error() {
-        let result = check_source(
-            "fn f() throws { let r: Result<i32, String> = Ok(1); r? }",
-        );
+        let result = check_source("fn f() throws { let r: Result<i32, String> = Ok(1); r? }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("can only be used in a function returning"), "got: {}", msg);
+        assert!(
+            msg.contains("can only be used in a function returning"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
     fn question_mark_in_plain_fn_error() {
-        let result = check_source(
-            "fn f() -> i32 { let r: Result<i32, String> = Ok(1); r? }",
-        );
+        let result = check_source("fn f() -> i32 { let r: Result<i32, String> = Ok(1); r? }");
         assert!(result.has_errors());
         let msg = super::display_diagnostic(&result.diagnostics[0]);
-        assert!(msg.contains("can only be used in a function returning"), "got: {}", msg);
+        assert!(
+            msg.contains("can only be used in a function returning"),
+            "got: {}",
+            msg
+        );
     }
 
     #[test]
     fn throw_method_in_throws_fn_ok() {
-        let result = check_source(
-            "fn f() throws { let r: Result<i32, String> = Err(\"bad\"); r.throw() }",
-        );
+        let result =
+            check_source("fn f() throws { let r: Result<i32, String> = Err(\"bad\"); r.throw() }");
         assert!(!result.has_errors(), "errors: {:?}", result.diagnostics);
     }
 
