@@ -150,6 +150,7 @@ Alloy does not need a traditional borrow checker. This is the result of two key 
 ## Design
 
 The full language design is documented in [Language.md](Language.md). Key design specs:
+NOTE: The docs are still under construction, so these files are not presently available.
 
 - [Borrowing & lifetimes](docs/borrowing-spec.md) with no lifetime annotations, ever
 - [Type system](docs/type-system-spec.md)
