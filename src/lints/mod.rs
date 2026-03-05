@@ -135,7 +135,9 @@ pub struct LintResult {
 
 impl LintResult {
     pub fn has_errors(&self) -> bool {
-        self.diagnostics.iter().any(|d| d.severity == Severity::Error)
+        self.diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error)
     }
 }
 
@@ -221,7 +223,10 @@ pub fn display_diagnostic(diag: &LintDiagnostic) -> String {
             format!("expression result of type `{}` is unused", type_name)
         }
         LintDiagnosticKind::DiscardedIfResult { type_name } => {
-            format!("`{}` value in `if` without `else` is silently discarded; did you mean `return`?", type_name)
+            format!(
+                "`{}` value in `if` without `else` is silently discarded; did you mean `return`?",
+                type_name
+            )
         }
         LintDiagnosticKind::UnusedFunction { name } => {
             format!("function `{}` is never used", name)
@@ -403,9 +408,7 @@ impl<'a> LintChecker<'a> {
     fn emit(&mut self, span: Span, kind: LintDiagnosticKind) {
         if is_suppressible(&kind, self.level) {
             let name = lint_name(&kind);
-            if self.global_allows.contains(name)
-                || self.current_item_allows.contains(name)
-            {
+            if self.global_allows.contains(name) || self.current_item_allows.contains(name) {
                 return;
             }
         }
@@ -437,12 +440,11 @@ impl<'a> LintChecker<'a> {
     /// (NodeId, DefId). Recursively unwraps `Expr::Index` and `Expr::Field`.
     fn assign_target_root(&self, expr: &Spanned<Expr>) -> Option<(NodeId, DefId)> {
         match &expr.node {
-            Expr::Path(segments) if segments.len() == 1 => {
-                self.resolved
-                    .resolutions
-                    .get(&expr.id)
-                    .map(|&def_id| (expr.id, def_id))
-            }
+            Expr::Path(segments) if segments.len() == 1 => self
+                .resolved
+                .resolutions
+                .get(&expr.id)
+                .map(|&def_id| (expr.id, def_id)),
             Expr::Index { object, .. } | Expr::Field { object, .. } => {
                 self.assign_target_root(object)
             }
@@ -498,8 +500,7 @@ impl<'a> LintChecker<'a> {
                         if let Some(ref p) = f.pattern {
                             self.collect_pattern_bindings(&p.node, p.span, results);
                         } else {
-                            if let Some(def_id) =
-                                self.find_local_def_id(&f.name.name, f.name.span)
+                            if let Some(def_id) = self.find_local_def_id(&f.name.name, f.name.span)
                             {
                                 results.push((def_id, f.name.name.clone(), f.name.span));
                             }
@@ -553,10 +554,18 @@ impl<'a> LintChecker<'a> {
     fn find_item_def_id(&self, name: &str, span: Span) -> Option<DefId> {
         self.resolved.definitions.values().find_map(|def| {
             let (did, n, s) = match def {
-                Definition::Fn { def_id, name, span, .. }
-                | Definition::Struct { def_id, name, span, .. }
-                | Definition::Enum { def_id, name, span, .. }
-                | Definition::Trait { def_id, name, span, .. } => (def_id, name, span),
+                Definition::Fn {
+                    def_id, name, span, ..
+                }
+                | Definition::Struct {
+                    def_id, name, span, ..
+                }
+                | Definition::Enum {
+                    def_id, name, span, ..
+                }
+                | Definition::Trait {
+                    def_id, name, span, ..
+                } => (def_id, name, span),
                 _ => return None,
             };
             (n == name && *s == span).then_some(*did)
@@ -609,15 +618,11 @@ impl<'a> LintChecker<'a> {
         // Find the UseAlias definition matching this name+span
         for def in self.resolved.definitions.values() {
             if let Definition::UseAlias {
-                def_id,
-                name,
-                span,
-                ..
+                def_id, name, span, ..
             } = def
             {
                 if name == &leaf_name && *span == leaf_span {
-                    self.use_alias_bindings
-                        .push((*def_id, leaf_name, *span));
+                    self.use_alias_bindings.push((*def_id, leaf_name, *span));
                     if !allows.is_empty() {
                         self.binding_allows.insert(*def_id, allows);
                     }
@@ -640,9 +645,7 @@ impl<'a> LintChecker<'a> {
                         self.diagnostics.push(LintDiagnostic {
                             span: attr.span,
                             severity: Severity::Warning,
-                            kind: LintDiagnosticKind::UnknownLintName {
-                                name: arg.clone(),
-                            },
+                            kind: LintDiagnosticKind::UnknownLintName { name: arg.clone() },
                         });
                     }
                 }
@@ -749,8 +752,7 @@ impl<'a> LintChecker<'a> {
                 for arm in arms {
                     let bindings = self.extract_pattern_def_ids(&arm.pattern);
                     for (def_id, name, span) in bindings {
-                        self.local_bindings
-                            .push((def_id, name, span, false, None));
+                        self.local_bindings.push((def_id, name, span, false, None));
                     }
                     if let Some(guard) = &arm.guard {
                         self.walk_expr(guard);
@@ -776,8 +778,7 @@ impl<'a> LintChecker<'a> {
                 self.walk_expr(iterable);
                 let bindings = self.extract_pattern_def_ids(pattern);
                 for (def_id, name, span) in bindings {
-                    self.local_bindings
-                        .push((def_id, name, span, false, None));
+                    self.local_bindings.push((def_id, name, span, false, None));
                 }
                 self.walk_expr(body);
             }
@@ -804,7 +805,10 @@ impl<'a> LintChecker<'a> {
                 }
                 // Track &mut self method calls as mutations for unnecessary_var lint
                 if let Some(&method_def_id) = self.type_result.method_resolutions.get(&expr.id) {
-                    if matches!(self.type_result.fn_self_params.get(&method_def_id), Some(SelfParam::RefMut)) {
+                    if matches!(
+                        self.type_result.fn_self_params.get(&method_def_id),
+                        Some(SelfParam::RefMut)
+                    ) {
                         if let Some((_, def_id)) = self.assign_target_root(receiver) {
                             self.assigned_def_ids.insert(def_id);
                         }
@@ -899,8 +903,7 @@ impl<'a> LintChecker<'a> {
                 for param in params {
                     let bindings = self.extract_pattern_def_ids(&param.node.pattern);
                     for (def_id, name, span) in bindings {
-                        self.local_bindings
-                            .push((def_id, name, span, true, None));
+                        self.local_bindings.push((def_id, name, span, true, None));
                     }
                 }
                 self.walk_expr(body);
@@ -929,8 +932,7 @@ impl<'a> LintChecker<'a> {
                     self.walk_expr(&binding.value);
                     let bindings = self.extract_pattern_def_ids(&binding.pattern);
                     for (def_id, name, span) in bindings {
-                        self.local_bindings
-                            .push((def_id, name, span, false, None));
+                        self.local_bindings.push((def_id, name, span, false, None));
                     }
                 }
 
@@ -939,15 +941,15 @@ impl<'a> LintChecker<'a> {
                         self.walk_expr(value);
                     }
                     // `var` keyword span: 3 bytes from the start of the statement
-                    let var_kw_span = Span::new(stmt.span.file_id, stmt.span.start, stmt.span.start + 3);
+                    let var_kw_span =
+                        Span::new(stmt.span.file_id, stmt.span.start, stmt.span.start + 3);
                     let bindings = self.extract_pattern_def_ids(&binding.pattern);
                     for (def_id, name, span) in bindings {
                         if binding.value.is_some() {
                             self.var_with_init_def_ids.insert(def_id);
                         }
                         self.var_keyword_spans.insert(def_id, var_kw_span);
-                        self.local_bindings
-                            .push((def_id, name, span, false, None));
+                        self.local_bindings.push((def_id, name, span, false, None));
                     }
                 }
 
@@ -1069,11 +1071,9 @@ impl<'a> LintChecker<'a> {
                 // Empty tuple is semantically unit
                 Type::Tuple(elems) if elems.is_empty() => {}
                 _ => {
-                    let type_name = types::format_type(tid, self.type_result, &self.resolved.definitions);
-                    self.emit(
-                        expr.span,
-                        LintDiagnosticKind::DiscardedValue { type_name },
-                    );
+                    let type_name =
+                        types::format_type(tid, self.type_result, &self.resolved.definitions);
+                    self.emit(expr.span, LintDiagnosticKind::DiscardedValue { type_name });
                 }
             }
         }
@@ -1083,13 +1083,19 @@ impl<'a> LintChecker<'a> {
         if let Some(&tid) = self.type_result.node_types.get(&then_branch.id) {
             let ty = self.type_result.get_type(tid);
             let type_name = match ty {
-                Type::Enum { def_id, .. } if *def_id == self.resolved.stdlib.result_type => "Result",
-                Type::Enum { def_id, .. } if *def_id == self.resolved.stdlib.option_type => "Option",
+                Type::Enum { def_id, .. } if *def_id == self.resolved.stdlib.result_type => {
+                    "Result"
+                }
+                Type::Enum { def_id, .. } if *def_id == self.resolved.stdlib.option_type => {
+                    "Option"
+                }
                 _ => return,
             };
             self.emit(
                 then_branch.span,
-                LintDiagnosticKind::DiscardedIfResult { type_name: type_name.to_string() },
+                LintDiagnosticKind::DiscardedIfResult {
+                    type_name: type_name.to_string(),
+                },
             );
         }
     }
@@ -1158,10 +1164,9 @@ impl<'a> LintChecker<'a> {
 
             // Non-decomposable patterns — early return in check_exhaustiveness
             // handles non-enum/non-bool types, so these are unreachable in practice
-            Pattern::Literal(_)
-            | Pattern::Tuple(_)
-            | Pattern::Struct { .. }
-            | Pattern::Error => DeconstructedPat::Wildcard,
+            Pattern::Literal(_) | Pattern::Tuple(_) | Pattern::Struct { .. } | Pattern::Error => {
+                DeconstructedPat::Wildcard
+            }
 
             // Or-patterns handled by flatten_or_patterns at the caller level
             Pattern::Or(_) => DeconstructedPat::Wildcard,
@@ -1178,9 +1183,7 @@ impl<'a> LintChecker<'a> {
     ) -> Vec<DeconstructedPat> {
         // Look up the variant's parent enum to find field definition order
         let parent_def_id = match self.resolved.definitions.get(&variant_def_id) {
-            Some(Definition::Variant {
-                parent_def_id, ..
-            }) => *parent_def_id,
+            Some(Definition::Variant { parent_def_id, .. }) => *parent_def_id,
             _ => {
                 // Fallback: treat all named fields as wildcards
                 return fps.iter().map(|_| DeconstructedPat::Wildcard).collect();
@@ -1201,14 +1204,18 @@ impl<'a> LintChecker<'a> {
             StructFieldInfo::Named(named_fields) => {
                 named_fields
                     .iter()
-                    .map(|FieldEntry { name: field_name, .. }| {
-                        // Find pattern for this field name
-                        fps.iter()
-                            .find(|fp| fp.name.name == *field_name)
-                            .and_then(|fp| fp.pattern.as_ref())
-                            .map(|sub_pat| self.deconstruct_pat(sub_pat))
-                            .unwrap_or(DeconstructedPat::Wildcard)
-                    })
+                    .map(
+                        |FieldEntry {
+                             name: field_name, ..
+                         }| {
+                            // Find pattern for this field name
+                            fps.iter()
+                                .find(|fp| fp.name.name == *field_name)
+                                .and_then(|fp| fp.pattern.as_ref())
+                                .map(|sub_pat| self.deconstruct_pat(sub_pat))
+                                .unwrap_or(DeconstructedPat::Wildcard)
+                        },
+                    )
                     .collect()
             }
             // Named pattern on non-named variant — shouldn't happen, but safe fallback
@@ -1235,11 +1242,7 @@ impl<'a> LintChecker<'a> {
     /// This is sufficient because the algorithm only recurses into types with
     /// enumerable constructors (enums, bools). Compound types like `Vec<T>` have
     /// no enumerable constructors, so we stop there regardless.
-    fn substitute_field_type(
-        &self,
-        ty_id: TypeId,
-        param_map: &HashMap<DefId, TypeId>,
-    ) -> TypeId {
+    fn substitute_field_type(&self, ty_id: TypeId, param_map: &HashMap<DefId, TypeId>) -> TypeId {
         match self.type_result.get_type(ty_id) {
             Type::Param(p) => param_map.get(p).copied().unwrap_or(ty_id),
             _ => ty_id,
@@ -1416,9 +1419,7 @@ impl<'a> LintChecker<'a> {
                                 let field_column: Vec<DeconstructedPat> = specialized
                                     .iter()
                                     .map(|row| {
-                                        row.get(i)
-                                            .cloned()
-                                            .unwrap_or(DeconstructedPat::Wildcard)
+                                        row.get(i).cloned().unwrap_or(DeconstructedPat::Wildcard)
                                     })
                                     .collect();
 
@@ -1491,12 +1492,7 @@ impl<'a> LintChecker<'a> {
         }
     }
 
-    fn check_exhaustiveness(
-        &mut self,
-        scrutinee: &Spanned<Expr>,
-        arms: &[MatchArm],
-        span: Span,
-    ) {
+    fn check_exhaustiveness(&mut self, scrutinee: &Spanned<Expr>, arms: &[MatchArm], span: Span) {
         // Short-circuit: any unguarded catch-all → exhaustive
         if arms
             .iter()
@@ -1510,6 +1506,10 @@ impl<'a> LintChecker<'a> {
             None => return,
         };
         let scrut_ty = self.type_result.get_type(scrut_ty_id);
+        let scrut_ty = match scrut_ty {
+            Type::Ref(inner) | Type::RefMut(inner) => self.type_result.get_type(*inner),
+            other => other,
+        };
 
         // Only check types we can enumerate constructors for
         match scrut_ty {
@@ -1560,11 +1560,15 @@ impl<'a> LintChecker<'a> {
                     && !self.assigned_def_ids.contains(def_id)
             })
             .map(|(def_id, name, span, is_param, fn_name)| {
-                (*def_id, *span, LintDiagnosticKind::UnusedBinding {
-                    name: name.clone(),
-                    is_param: *is_param,
-                    fn_name: fn_name.clone(),
-                })
+                (
+                    *def_id,
+                    *span,
+                    LintDiagnosticKind::UnusedBinding {
+                        name: name.clone(),
+                        is_param: *is_param,
+                        fn_name: fn_name.clone(),
+                    },
+                )
             })
             .collect();
         for (def_id, span, kind) in diags {
@@ -1582,12 +1586,19 @@ impl<'a> LintChecker<'a> {
                     && self.read_def_ids.contains(def_id) // skip if already unused
             })
             .map(|(def_id, name, span, _, _)| {
-                let var_kw = self.var_keyword_spans.get(def_id).copied()
+                let var_kw = self
+                    .var_keyword_spans
+                    .get(def_id)
+                    .copied()
                     .unwrap_or(Span::synthetic());
-                (*def_id, *span, LintDiagnosticKind::UnnecessaryVar {
-                    name: name.clone(),
-                    var_keyword_span: var_kw,
-                })
+                (
+                    *def_id,
+                    *span,
+                    LintDiagnosticKind::UnnecessaryVar {
+                        name: name.clone(),
+                        var_keyword_span: var_kw,
+                    },
+                )
             })
             .collect();
         for (def_id, span, kind) in diags {
@@ -1606,7 +1617,11 @@ impl<'a> LintChecker<'a> {
                     && !self.read_def_ids.contains(def_id)
             })
             .map(|(def_id, name, span, _, _)| {
-                (*def_id, *span, LintDiagnosticKind::WriteOnlyVariable { name: name.clone() })
+                (
+                    *def_id,
+                    *span,
+                    LintDiagnosticKind::WriteOnlyVariable { name: name.clone() },
+                )
             })
             .collect();
         for (def_id, span, kind) in diags {
@@ -1617,7 +1632,10 @@ impl<'a> LintChecker<'a> {
     fn collect_item_def(&mut self, item: &Item) {
         match item {
             Item::Fn(fn_def) => {
-                if fn_def.is_public || fn_def.name.name == "main" || fn_def.name.name.starts_with('_') {
+                if fn_def.is_public
+                    || fn_def.name.name == "main"
+                    || fn_def.name.name.starts_with('_')
+                {
                     return;
                 }
                 if let Some(def_id) = self.find_item_def_id(&fn_def.name.name, fn_def.name.span) {
@@ -1625,51 +1643,72 @@ impl<'a> LintChecker<'a> {
                     if !allows.is_empty() {
                         self.binding_allows.insert(def_id, allows);
                     }
-                    self.item_bindings.push((def_id, fn_def.name.span, LintDiagnosticKind::UnusedFunction {
-                        name: fn_def.name.name.clone(),
-                    }));
+                    self.item_bindings.push((
+                        def_id,
+                        fn_def.name.span,
+                        LintDiagnosticKind::UnusedFunction {
+                            name: fn_def.name.name.clone(),
+                        },
+                    ));
                 }
             }
             Item::Struct(struct_def) => {
                 if struct_def.is_public || struct_def.name.name.starts_with('_') {
                     return;
                 }
-                if let Some(def_id) = self.find_item_def_id(&struct_def.name.name, struct_def.name.span) {
+                if let Some(def_id) =
+                    self.find_item_def_id(&struct_def.name.name, struct_def.name.span)
+                {
                     let allows = self.collect_allows(&struct_def.attributes);
                     if !allows.is_empty() {
                         self.binding_allows.insert(def_id, allows);
                     }
-                    self.item_bindings.push((def_id, struct_def.name.span, LintDiagnosticKind::UnusedStruct {
-                        name: struct_def.name.name.clone(),
-                    }));
+                    self.item_bindings.push((
+                        def_id,
+                        struct_def.name.span,
+                        LintDiagnosticKind::UnusedStruct {
+                            name: struct_def.name.name.clone(),
+                        },
+                    ));
                 }
             }
             Item::Enum(enum_def) => {
                 if enum_def.is_public || enum_def.name.name.starts_with('_') {
                     return;
                 }
-                if let Some(def_id) = self.find_item_def_id(&enum_def.name.name, enum_def.name.span) {
+                if let Some(def_id) = self.find_item_def_id(&enum_def.name.name, enum_def.name.span)
+                {
                     let allows = self.collect_allows(&enum_def.attributes);
                     if !allows.is_empty() {
                         self.binding_allows.insert(def_id, allows);
                     }
-                    self.item_bindings.push((def_id, enum_def.name.span, LintDiagnosticKind::UnusedEnum {
-                        name: enum_def.name.name.clone(),
-                    }));
+                    self.item_bindings.push((
+                        def_id,
+                        enum_def.name.span,
+                        LintDiagnosticKind::UnusedEnum {
+                            name: enum_def.name.name.clone(),
+                        },
+                    ));
                 }
             }
             Item::Trait(trait_def) => {
                 if trait_def.is_public || trait_def.name.name.starts_with('_') {
                     return;
                 }
-                if let Some(def_id) = self.find_item_def_id(&trait_def.name.name, trait_def.name.span) {
+                if let Some(def_id) =
+                    self.find_item_def_id(&trait_def.name.name, trait_def.name.span)
+                {
                     let allows = self.collect_allows(&trait_def.attributes);
                     if !allows.is_empty() {
                         self.binding_allows.insert(def_id, allows);
                     }
-                    self.item_bindings.push((def_id, trait_def.name.span, LintDiagnosticKind::UnusedTrait {
-                        name: trait_def.name.name.clone(),
-                    }));
+                    self.item_bindings.push((
+                        def_id,
+                        trait_def.name.span,
+                        LintDiagnosticKind::UnusedTrait {
+                            name: trait_def.name.name.clone(),
+                        },
+                    ));
                 }
             }
             _ => {}
@@ -1677,9 +1716,13 @@ impl<'a> LintChecker<'a> {
     }
 
     fn check_unused_items(&mut self) {
-        let diags: Vec<_> = self.item_bindings.iter()
+        let diags: Vec<_> = self
+            .item_bindings
+            .iter()
             .filter(|(def_id, _, kind)| {
-                if self.read_def_ids.contains(def_id) { return false; }
+                if self.read_def_ids.contains(def_id) {
+                    return false;
+                }
                 // For enums: also check if any variant is used
                 if matches!(kind, LintDiagnosticKind::UnusedEnum { .. }) {
                     if let Some(variants) = self.resolved.enum_variants.get(def_id) {
@@ -1703,7 +1746,11 @@ impl<'a> LintChecker<'a> {
             .iter()
             .filter(|(def_id, _, _)| !self.resolved.used_imports.contains(def_id))
             .map(|(def_id, name, span)| {
-                (*def_id, *span, LintDiagnosticKind::UnusedImport { name: name.clone() })
+                (
+                    *def_id,
+                    *span,
+                    LintDiagnosticKind::UnusedImport { name: name.clone() },
+                )
             })
             .collect();
         for (def_id, span, kind) in diags {
@@ -1785,54 +1832,44 @@ mod tests {
     }
 
     fn has_warning(result: &LintResult, expected: &str) -> bool {
-        result.diagnostics.iter().any(|d| {
-            d.severity == Severity::Warning && format!("{:?}", d.kind).contains(expected)
-        })
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Warning && format!("{:?}", d.kind).contains(expected))
     }
 
     fn has_error(result: &LintResult, expected: &str) -> bool {
-        result.diagnostics.iter().any(|d| {
-            d.severity == Severity::Error && format!("{:?}", d.kind).contains(expected)
-        })
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error && format!("{:?}", d.kind).contains(expected))
     }
 
     // ── Unused binding: variable ─────────────────────────────────────────
 
     #[test]
     fn unused_var_l0_warning() {
-        let result = check_lints_for_source(
-            "unused_var_l0",
-            "fn main() { let x = 1; }",
-        );
+        let result = check_lints_for_source("unused_var_l0", "fn main() { let x = 1; }");
         assert!(has_warning(&result, "UnusedBinding"));
         assert!(!result.has_errors(), "L0 warning should not be an error");
     }
 
     #[test]
     fn unused_var_l1_error() {
-        let result = check_lints_for_source(
-            "unused_var_l1",
-            "level L1;\nfn main() { let x = 1; }",
-        );
+        let result = check_lints_for_source("unused_var_l1", "level L1;\nfn main() { let x = 1; }");
         assert!(has_error(&result, "UnusedBinding"));
         assert!(result.has_errors());
     }
 
     #[test]
     fn unused_var_underscore_ok() {
-        let result = check_lints_for_source(
-            "unused_var_underscore",
-            "fn main() { let _x = 1; }",
-        );
+        let result = check_lints_for_source("unused_var_underscore", "fn main() { let _x = 1; }");
         assert!(!has_kind(&result, "UnusedBinding"));
     }
 
     #[test]
     fn used_var_ok() {
-        let result = check_lints_for_source(
-            "used_var",
-            "fn main() { let x = 1; println(x); }",
-        );
+        let result = check_lints_for_source("used_var", "fn main() { let x = 1; println(x); }");
         assert!(!has_kind(&result, "UnusedBinding"));
     }
 
@@ -1852,10 +1889,8 @@ mod tests {
 
     #[test]
     fn unnecessary_var_warning() {
-        let result = check_lints_for_source(
-            "unnecessary_var",
-            "fn main() { var x = 1; println(x); }",
-        );
+        let result =
+            check_lints_for_source("unnecessary_var", "fn main() { var x = 1; println(x); }");
         assert!(has_warning(&result, "UnnecessaryVar"));
     }
 
@@ -1901,10 +1936,8 @@ mod tests {
 
     #[test]
     fn unwrap_l0_ok() {
-        let result = check_lints_for_source(
-            "unwrap_l0",
-            "fn main() { let x = Ok(1); x.unwrap(); }",
-        );
+        let result =
+            check_lints_for_source("unwrap_l0", "fn main() { let x = Ok(1); x.unwrap(); }");
         assert!(!has_kind(&result, "UnwrapUsage"));
     }
 
@@ -1915,7 +1948,10 @@ mod tests {
             "level L1;\nfn main() { let x: Result<i32, i32> = Ok(1); x.unwrap(); }",
         );
         assert!(has_warning(&result, "UnwrapUsage"));
-        assert!(!result.has_errors(), "L1 unwrap should be warning, not error");
+        assert!(
+            !result.has_errors(),
+            "L1 unwrap should be warning, not error"
+        );
     }
 
     #[test]
@@ -1932,10 +1968,7 @@ mod tests {
 
     #[test]
     fn write_only_variable() {
-        let result = check_lints_for_source(
-            "write_only",
-            "fn main() { var x = 0; x = 1; x = 2; }",
-        );
+        let result = check_lints_for_source("write_only", "fn main() { var x = 0; x = 1; x = 2; }");
         assert!(has_warning(&result, "WriteOnlyVariable"));
     }
 
@@ -2122,10 +2155,7 @@ mod tests {
 
     #[test]
     fn float_eq_warns_at_l0() {
-        let result = check_lints_for_source(
-            "float_eq_l0",
-            "fn main() -> bool { 1.0 == 2.0 }",
-        );
+        let result = check_lints_for_source("float_eq_l0", "fn main() -> bool { 1.0 == 2.0 }");
         assert!(has_warning(&result, "FloatEquality"));
     }
 
@@ -2151,19 +2181,13 @@ mod tests {
 
     #[test]
     fn float_ne_also_warns() {
-        let result = check_lints_for_source(
-            "float_ne",
-            "fn main() -> bool { 1.0 != 2.0 }",
-        );
+        let result = check_lints_for_source("float_ne", "fn main() -> bool { 1.0 != 2.0 }");
         assert!(has_warning(&result, "FloatEquality"));
     }
 
     #[test]
     fn int_eq_no_warning() {
-        let result = check_lints_for_source(
-            "int_eq_ok",
-            "fn main() -> bool { 1 == 2 }",
-        );
+        let result = check_lints_for_source("int_eq_ok", "fn main() -> bool { 1 == 2 }");
         assert!(!has_kind(&result, "FloatEquality"));
     }
 
@@ -2189,7 +2213,13 @@ mod tests {
         );
         let effect_result = crate::effects::check_effects(&module, &resolved, &type_result);
         let global_allows: HashSet<String> = allows.iter().map(|s| s.to_string()).collect();
-        let result = check_lints(&tree, &resolved, &type_result, &effect_result, &global_allows);
+        let result = check_lints(
+            &tree,
+            &resolved,
+            &type_result,
+            &effect_result,
+            &global_allows,
+        );
         let _ = fs::remove_dir_all(&dir);
         result
     }
@@ -2262,10 +2292,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn unknown_lint_name_warning() {
-        let result = check_lints_for_source(
-            "unknown_lint",
-            "#[allow(bogus_lint)] fn main() {}",
-        );
+        let result = check_lints_for_source("unknown_lint", "#[allow(bogus_lint)] fn main() {}");
         assert!(has_warning(&result, "UnknownLintName"));
     }
 
@@ -2476,19 +2503,15 @@ pub fn main() -> i32 {
 
     #[test]
     fn self_comparison_warns() {
-        let result = check_lints_for_source(
-            "self_cmp_warn",
-            "fn main() -> bool { let x = 1; x == x }",
-        );
+        let result =
+            check_lints_for_source("self_cmp_warn", "fn main() -> bool { let x = 1; x == x }");
         assert!(has_warning(&result, "SelfComparison"));
     }
 
     #[test]
     fn self_comparison_ne() {
-        let result = check_lints_for_source(
-            "self_cmp_ne",
-            "fn main() -> bool { let x = 1; x != x }",
-        );
+        let result =
+            check_lints_for_source("self_cmp_ne", "fn main() -> bool { let x = 1; x != x }");
         assert!(has_warning(&result, "SelfComparison"));
     }
 
@@ -2730,10 +2753,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn necessary_try_on_raise() {
-        let result = check_lints_for_source(
-            "necessary_try_raise",
-            r#"fn main() { try raise 1; }"#,
-        );
+        let result = check_lints_for_source("necessary_try_raise", r#"fn main() { try raise 1; }"#);
         assert!(!has_kind(&result, "UnnecessaryTry"));
     }
 
@@ -2751,10 +2771,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn unnecessary_try_on_literal() {
-        let result = check_lints_for_source(
-            "unnecessary_try_literal",
-            r#"fn main() { try 42; }"#,
-        );
+        let result = check_lints_for_source("unnecessary_try_literal", r#"fn main() { try 42; }"#);
         assert!(has_warning(&result, "UnnecessaryTry"));
     }
 
@@ -2811,20 +2828,15 @@ pub fn main() -> i32 {
 
     #[test]
     fn unused_function_l0_warning() {
-        let result = check_lints_for_source(
-            "unused_fn_l0",
-            "fn unused() {}\nfn main() {}",
-        );
+        let result = check_lints_for_source("unused_fn_l0", "fn unused() {}\nfn main() {}");
         assert!(has_warning(&result, "UnusedFunction"));
         assert!(!result.has_errors());
     }
 
     #[test]
     fn unused_function_l1_error() {
-        let result = check_lints_for_source(
-            "unused_fn_l1",
-            "level L1;\nfn unused() {}\nfn main() {}",
-        );
+        let result =
+            check_lints_for_source("unused_fn_l1", "level L1;\nfn unused() {}\nfn main() {}");
         assert!(has_error(&result, "UnusedFunction"));
     }
 
@@ -2911,10 +2923,7 @@ pub fn main() -> i32 {
 
     #[test]
     fn main_never_flagged() {
-        let result = check_lints_for_source(
-            "main_ok",
-            "level L1;\nfn main() {}",
-        );
+        let result = check_lints_for_source("main_ok", "level L1;\nfn main() {}");
         assert!(!has_kind(&result, "UnusedFunction"));
     }
 
@@ -2942,7 +2951,10 @@ pub fn main() -> i32 {
         let result = check_lints_for_files(
             "cross_module_item",
             &[
-                ("main.aly", "use math::add;\nfn main() { let _x = add(1, 2); }"),
+                (
+                    "main.aly",
+                    "use math::add;\nfn main() { let _x = add(1, 2); }",
+                ),
                 ("math.aly", "pub fn add(a: i32, b: i32) -> i32 { a + b }"),
             ],
         );

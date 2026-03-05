@@ -28,10 +28,7 @@ fn main() {
         .filter(|a| a.starts_with("--"))
         .map(|s| s.as_str())
         .collect();
-    let file = args
-        .iter()
-        .skip(1)
-        .find(|a| !a.starts_with("--"));
+    let file = args.iter().skip(1).find(|a| !a.starts_with("--"));
 
     let global_allows: HashSet<String> = flags
         .iter()
@@ -69,7 +66,10 @@ fn main() {
     // Build module tree (parses all files, discovers sibling modules)
     let tree = match driver::ModuleTree::build(Path::new(path)) {
         Ok(t) => t,
-        Err(driver::DriverError::Parse { path: p, diagnostics }) => {
+        Err(driver::DriverError::Parse {
+            path: p,
+            diagnostics,
+        }) => {
             let source = std::fs::read_to_string(&p).unwrap_or_default();
             let lines = LineIndex::new(&source);
             for diag in &diagnostics {
@@ -154,13 +154,25 @@ fn main() {
                 let (rel_source, rel_file) = find_source(*rel_span);
                 let rel_lines = LineIndex::new(rel_source);
                 let rel_loc = rel_lines.location(rel_span.start);
-                eprintln!("  {}:{}:{}: note: {}", rel_file.display(), rel_loc.line, rel_loc.col, rel_msg);
+                eprintln!(
+                    "  {}:{}:{}: note: {}",
+                    rel_file.display(),
+                    rel_loc.line,
+                    rel_loc.col,
+                    rel_msg
+                );
             }
         }
         process::exit(1);
     }
 
-    let lint_result = lints::check_lints(&tree, &resolved, &type_result, &effect_result, &global_allows);
+    let lint_result = lints::check_lints(
+        &tree,
+        &resolved,
+        &type_result,
+        &effect_result,
+        &global_allows,
+    );
     if !lint_result.diagnostics.is_empty() {
         for diag in &lint_result.diagnostics {
             let (source, file_path) = find_source(diag.span);
@@ -170,7 +182,13 @@ fn main() {
                 lints::Severity::Warning => "warning",
                 lints::Severity::Error => "error",
             };
-            eprint!("{}:{}:{}: {}: ", file_path.display(), loc.line, loc.col, prefix);
+            eprint!(
+                "{}:{}:{}: {}: ",
+                file_path.display(),
+                loc.line,
+                loc.col,
+                prefix
+            );
             eprintln!("{}", lints::display_diagnostic(diag));
         }
         if lint_result.has_errors() {
@@ -201,7 +219,12 @@ fn main() {
     }
 
     let source_map = ir::interp::SourceMap::from_module_tree(&tree);
-    if let Err((e, trace)) = ir::interp::interpret(&ir_module, &type_result, &resolved.stdlib, Some(&source_map)) {
+    if let Err((e, trace)) = ir::interp::interpret(
+        &ir_module,
+        &type_result,
+        &resolved.stdlib,
+        Some(&source_map),
+    ) {
         eprintln!("runtime error: {}", e);
         if let Some(trace) = trace {
             eprint!("{}", trace);
@@ -391,7 +414,8 @@ fn render_move_error(diag: &moves::MoveDiagnostic, source: &str, file_path: &Pat
                     move_line_text,
                     width = gutter_width
                 );
-                let move_col = (moved_at.start - lines.lsp_to_offset(move_loc.line - 1, 0)) as usize;
+                let move_col =
+                    (moved_at.start - lines.lsp_to_offset(move_loc.line - 1, 0)) as usize;
                 let move_len = (moved_at.end - moved_at.start).max(1) as usize;
                 let move_label = match moved_into {
                     Some(target) => format!("value moved here, into `{}`", target),
@@ -459,8 +483,14 @@ fn render_move_error(diag: &moves::MoveDiagnostic, source: &str, file_path: &Pat
 fn token_label(tok: lexer::token::Token, span: common::Span, source: &str) -> String {
     use lexer::token::Token;
     match tok {
-        Token::Ident | Token::Int | Token::Float | Token::String
-        | Token::StringStart | Token::StringPart | Token::StringEnd | Token::Char => {
+        Token::Ident
+        | Token::Int
+        | Token::Float
+        | Token::String
+        | Token::StringStart
+        | Token::StringPart
+        | Token::StringEnd
+        | Token::Char => {
             let text = &source[span.start as usize..span.end as usize];
             format!("`{}`", text)
         }

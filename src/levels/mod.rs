@@ -31,7 +31,6 @@ pub enum LevelDiagnosticKind {
     InferTypeForbidden,
     // L2: structural types forbidden
     TupleTypeForbidden,
-    FunctionTypeForbidden,
     TupleLiteralForbidden,
 }
 
@@ -97,9 +96,6 @@ pub fn display_diagnostic(diag: &LevelDiagnostic) -> String {
         }
         LevelDiagnosticKind::TupleTypeForbidden => {
             "tuple types are structural and forbidden at L2; use a named struct instead".to_string()
-        }
-        LevelDiagnosticKind::FunctionTypeForbidden => {
-            "function types are structural and forbidden at L2".to_string()
         }
         LevelDiagnosticKind::TupleLiteralForbidden => {
             "tuple literals are forbidden at L2; use a named struct instead".to_string()
@@ -540,13 +536,6 @@ impl<'a> LevelChecker<'a> {
                     related: None,
                 });
             }
-            TypeExpr::Function { .. } => {
-                self.diagnostics.push(LevelDiagnostic {
-                    span: ty.span,
-                    kind: LevelDiagnosticKind::FunctionTypeForbidden,
-                    related: None,
-                });
-            }
             TypeExpr::Infer => {
                 self.diagnostics.push(LevelDiagnostic {
                     span: ty.span,
@@ -562,6 +551,14 @@ impl<'a> LevelChecker<'a> {
             }
             TypeExpr::Ref(inner) | TypeExpr::RefMut(inner) => {
                 self.check_type_expr(inner);
+            }
+            // Function types are allowed at L2 (they're explicit), but recurse
+            // into param/return types to catch nested structural types.
+            TypeExpr::Function { params, return_ty, .. } => {
+                for p in params {
+                    self.check_type_expr(p);
+                }
+                self.check_type_expr(return_ty);
             }
             TypeExpr::Unit | TypeExpr::Error => {}
         }
@@ -985,11 +982,6 @@ mod tests {
         assert_has_error(&result, "TupleLiteralForbidden");
         let _ = fs::remove_dir_all(&dir);
     }
-
-    // Note: fn(i32) -> i32 type syntax is not yet parseable in Alloy
-    // (fn is only a keyword for definitions). The FunctionTypeForbidden check
-    // exists for when function type syntax is added. For now, closures are the
-    // only function-typed values and they're exempt from the structural ban.
 
     #[test]
     fn l2_structural_type_in_struct_field_forbidden() {
