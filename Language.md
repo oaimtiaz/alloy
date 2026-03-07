@@ -153,8 +153,8 @@ TODO: Move this section into the Traits section
 
 Builtin derivable traits: `Eq`, `Hash`, `Ord`, `Default`, `Clone`, `Copy`.
 
-- L0: traits are auto-derived when all fields satisfy the trait's requirements. No annotation needed.
-- L1+: `#[derive(TraitName)]` must be declared explicitly on struct/enum definitions.
+- L0: `Clone`, `Eq`, `Hash`, `Ord`, and `Default` are auto-derived when all fields satisfy the trait's requirements. `Copy` always requires explicit `#[derive(Copy)]` because it silently changes assignment semantics (copy vs move).
+- L1+: all derivable traits must be declared explicitly with `#[derive(TraitName)]`.
 
 Derive checking is recursive. For example, a struct can only derive `Clone` if all its fields implement `Clone`.
 

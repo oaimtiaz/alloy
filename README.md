@@ -1,6 +1,6 @@
 # Alloy
 
-One language from prototype to production.
+**Prototype fast. Ship safe.**
 
 Start loose, tighten per-module as code matures. Same syntax, same semantics, and the same language at all levels, without heavy rewrites.
 
