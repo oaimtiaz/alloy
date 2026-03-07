@@ -361,6 +361,8 @@ pub enum TypeDiagnosticKind {
         from: String,
         to: String,
     },
+    BorrowInReturnType,
+    BorrowInFieldType,
 }
 
 // ── Signature types ─────────────────────────────────────────────────────────
@@ -2855,7 +2857,11 @@ impl<'a> Checker<'a> {
             .collect();
 
         let ret = if let Some(ret_ty) = &f.return_ty {
-            self.resolve_type_expr(ret_ty)
+            let ty_id = self.resolve_type_expr(ret_ty);
+            if self.type_contains_ref(ty_id) {
+                self.error(ret_ty.span, TypeDiagnosticKind::BorrowInReturnType);
+            }
+            ty_id
         } else {
             self.types.fresh_type_var()
         };
@@ -2908,10 +2914,16 @@ impl<'a> Checker<'a> {
             StructFields::Named(field_defs) => {
                 let fs: Vec<FieldEntry> = field_defs
                     .iter()
-                    .map(|f| FieldEntry {
-                        name: f.name.name.clone(),
-                        ty: self.resolve_type_expr(&f.ty),
-                        is_public: f.is_public,
+                    .map(|f| {
+                        let ty_id = self.resolve_type_expr(&f.ty);
+                        if self.type_contains_ref(ty_id) {
+                            self.error(f.ty.span, TypeDiagnosticKind::BorrowInFieldType);
+                        }
+                        FieldEntry {
+                            name: f.name.name.clone(),
+                            ty: ty_id,
+                            is_public: f.is_public,
+                        }
                     })
                     .collect();
                 StructFieldInfo::Named(fs)
@@ -2919,7 +2931,13 @@ impl<'a> Checker<'a> {
             StructFields::Positional(types) => {
                 let ts: Vec<(TypeId, bool)> = types
                     .iter()
-                    .map(|(is_pub, t)| (self.resolve_type_expr(t), *is_pub))
+                    .map(|(is_pub, t)| {
+                        let ty_id = self.resolve_type_expr(t);
+                        if self.type_contains_ref(ty_id) {
+                            self.error(t.span, TypeDiagnosticKind::BorrowInFieldType);
+                        }
+                        (ty_id, *is_pub)
+                    })
                     .collect();
                 StructFieldInfo::Positional(ts)
             }
@@ -4558,6 +4576,22 @@ impl<'a> Checker<'a> {
         )
     }
 
+    fn type_contains_ref(&self, ty: TypeId) -> bool {
+        match self.types.get(ty).clone() {
+            Type::Ref(_) | Type::RefMut(_) => true,
+            Type::Tuple(elems) => elems.iter().any(|&e| self.type_contains_ref(e)),
+            Type::Vec(inner) | Type::Set(inner) => self.type_contains_ref(inner),
+            Type::Map { key, val } => self.type_contains_ref(key) || self.type_contains_ref(val),
+            Type::Function { params, ret } => {
+                params.iter().any(|&p| self.type_contains_ref(p)) || self.type_contains_ref(ret)
+            }
+            Type::Struct { type_args, .. } | Type::Enum { type_args, .. } => {
+                type_args.iter().any(|&a| self.type_contains_ref(a))
+            }
+            _ => false,
+        }
+    }
+
     fn types_match(&self, a: TypeId, b: TypeId) -> bool {
         let a = self.resolve_ty(a);
         let b = self.resolve_ty(b);
@@ -5508,7 +5542,13 @@ pub fn display_diagnostic(diag: &TypeDiagnostic) -> String {
                     from, to
                 )
             }
-        }
+        },
+        TypeDiagnosticKind::BorrowInReturnType => {
+            "functions cannot return borrowed types (`&T` / `&var T`); return an owned value instead".into()
+        },
+        TypeDiagnosticKind::BorrowInFieldType => {
+            "struct fields cannot contain borrowed types (`&T` / `&var T`); store an owned value instead".into()
+        },
     }
 }
 
